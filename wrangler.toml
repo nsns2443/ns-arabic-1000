@@ -11,7 +11,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "shorif-arabic-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "d7776a09-215d-436c-9084-be05b6111a88"
 
 [vars]
 PAY_NUMBER = "01631382361"
