@@ -1,5 +1,5 @@
 // ============================================================================
-// @Shorif — 1,000 Arabic Words for Kids (v2.0 Cloudflare Edition)
+// @NS — 1,000 Arabic Words for Kids (v2.0 Cloudflare Edition)
 // Fast On-Demand Episode Audio Packs + PWA Offline + Cloudflare Worker & D1 API
 // ============================================================================
 
@@ -60,15 +60,15 @@ function preloadEpisodeAudio(epId) {
 
 // Live Config (fetched from Cloudflare Worker /api/config, with safe defaults)
 const APP_CONFIG = {
-  payNumber: "01631382361",
+  payNumber: "01312816484",
   payAmount: 20,
   verifyMode: "instant", // "instant" | "manual"
-  sheetWebhookUrl: "https://script.google.com/macros/s/AKfycby1ZrzKKCEnE7ib6boaqbk6dHTJw6kxyOrlER44cVhyvgfcGcEePOnaHZHIRqA7-aCo/exec",
+  sheetWebhookUrl: "",
   apiAvailable: false,
 };
 
-const STORAGE_KEY = "shorif_arabic_1000_v1";
-const MASTER_GIFT_CODES = ["SHORIF-VIP-1000", "SHORIF-FREE-2026", "USTAD-SHORIF-10", "USTAD-SHORIF-20"];
+const STORAGE_KEY = "ns_arabic_1000_v1";
+const MASTER_GIFT_CODES = ["NS-VIP-1000", "NS-FREE-2026", "USTAD-NS-10", "USTAD-NS-20"];
 
 const state = {
   tab: "home", // home | level | board | quiz | quiz_play | quiz_result | progress
@@ -95,7 +95,7 @@ const state = {
 const CODE_ALPH = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 function codeChecksum(part) {
   let h = 5381;
-  const s = "SHORIF10BDT::" + part;
+  const s = "NS10BDT::" + part;
   for (let i = 0; i < s.length; i++) {
     h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   }
@@ -119,12 +119,12 @@ function generateUnlockCodeLocal(trx, phone) {
     p1 += CODE_ALPH[h % CODE_ALPH.length];
     h = Math.imul(h ^ (h >>> 13), 1597334677) >>> 0;
   }
-  return `SHORIF-${p1}-${codeChecksum(p1)}`;
+  return `NS-${p1}-${codeChecksum(p1)}`;
 }
 function isValidUnlockCodeLocal(rawCode) {
   const c = (rawCode || "").trim().toUpperCase();
   if (MASTER_GIFT_CODES.includes(c)) return true;
-  const m = c.match(/^SHORIF-([2-9A-HJ-NP-Z]{4})-([2-9A-HJ-NP-Z]{4})$/);
+  const m = c.match(/^NS-([2-9A-HJ-NP-Z]{4})-([2-9A-HJ-NP-Z]{4})$/);
   if (!m) return false;
   return codeChecksum(m[1]) === m[2];
 }
@@ -137,7 +137,7 @@ function logPaymentToSheetFallback(method, phone, trx, code) {
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        method: method === "bkash" ? "bKash" : "Nagad",
+        method: "bKash",
         phone,
         trx,
         amount: APP_CONFIG.payAmount,
@@ -317,13 +317,11 @@ function validateTrxInput(method, phone, trx) {
     return { ok: false, msg: "সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।" };
   }
   const cleanTrx = (trx || "").trim().toUpperCase().replace(/\s+/g, "");
-  const minLen = method === "bkash" ? 8 : 7;
+  const minLen = 8;
   if (cleanTrx.length < minLen || cleanTrx.length > 14 || !/^[A-Z0-9]+$/.test(cleanTrx)) {
     return {
       ok: false,
-      msg: method === "bkash"
-        ? "সঠিক bKash Transaction ID দিন (সাধারণত ১০ অক্ষরের হয়, যেমন: BH74K92M1P)।"
-        : "সঠিক Nagad Transaction ID দিন (সাধারণত ৮ অক্ষরের হয়, যেমন: 72A9K3M1)।"
+      msg: "সঠিক bKash Transaction ID দিন (সাধারণত ১০ অক্ষরের হয়, যেমন: BH74K92M1P)।"
     };
   }
   const hasLetter = /[A-Z]/.test(cleanTrx);
@@ -331,7 +329,7 @@ function validateTrxInput(method, phone, trx) {
   const uniqueChars = new Set(cleanTrx.split("")).size;
   const banned = ["12345678", "123456789", "1234567890", "ABCDEFGH", "TEST1234", "FAKE1234", "00000000", "11111111"];
   if (!hasLetter || !hasDigit || uniqueChars < 4 || banned.some(b => cleanTrx.includes(b))) {
-    return { ok: false, msg: "অনুগ্রহ করে বিকাশ/নগদ SMS-এ পাওয়া আসল Transaction ID (অক্ষর ও সংখ্যা মিলিয়ে) পেস্ট করুন।" };
+    return { ok: false, msg: "অনুগ্রহ করে bKash SMS-এ পাওয়া আসল Transaction ID (অক্ষর ও সংখ্যা মিলিয়ে) পেস্ট করুন।" };
   }
   return { ok: true, phone: cleanPhone, trx: cleanTrx };
 }
@@ -353,7 +351,7 @@ function openPaywall(step = "pay", reasonText = "") {
     pwState.step = "pending";
     pwState.lastPhone = state.pendingPayment.phone || "";
     pwState.lastTrx = state.pendingPayment.trx || "";
-    pwState.method = state.pendingPayment.method || "bkash";
+    pwState.method = "bkash";
   } else {
     pwState.step = step;
   }
@@ -443,18 +441,17 @@ function renderPaywall() {
   }
 
   if (pwState.step === "pay") {
-    const isBkash = pwState.method === "bkash";
-    const mName = isBkash ? "bKash" : "Nagad";
+    pwState.method = "bkash";
+    const mName = "bKash";
     const isManual = APP_CONFIG.verifyMode === "manual";
     card.innerHTML = `
       <button class="pw-close" id="pw-close-btn" aria-label="Close">✕</button>
       <div class="pw-hero-badge">🔓 একবার ৳${payAmt} পেমেন্ট • আজীবন এক্সেস</div>
       <div class="pw-title">১,০০০ আরবি শব্দ আনলক করুন</div>
-      ${pwState.reasonText ? `<div class="pw-sub" style="margin-bottom:10px;color:#0369A1;font-weight:700;">${pwState.reasonText}</div>` : `<div class="pw-sub" style="margin-bottom:10px;">নিচের নম্বরে মাত্র <strong>৳${payAmt} Send Money</strong> করে Transaction ID বসালেই ${isManual ? 'ভেরিফিকেশন শেষে' : 'অটো'} আনলক কোড পাবেন।</div>`}
+      ${pwState.reasonText ? `<div class="pw-sub" style="margin-bottom:10px;color:#0369A1;font-weight:700;">${pwState.reasonText}</div>` : `<div class="pw-sub" style="margin-bottom:10px;">নিচের bKash নম্বরে মাত্র <strong>৳${payAmt} Send Money</strong> করে Transaction ID বসালেই ${isManual ? 'ভেরিফিকেশন শেষে' : 'অটো'} আনলক কোড পাবেন।</div>`}
 
       <div class="pw-methods">
-        <button class="pw-method-btn ${isBkash ? 'active-bkash' : ''}" id="m-bkash">💗 bKash</button>
-        <button class="pw-method-btn ${!isBkash ? 'active-nagad' : ''}" id="m-nagad">🧡 Nagad</button>
+        <button class="pw-method-btn active-bkash" id="m-bkash" type="button">💗 bKash Payment (Send Money)</button>
       </div>
 
       <div class="pw-number-card">
@@ -479,7 +476,7 @@ function renderPaywall() {
       </div>
       <div class="pw-field">
         <label>${mName} Transaction ID (TrxID)</label>
-        <input class="pw-input" id="inp-trx" type="text" maxlength="16" placeholder="${isBkash ? 'যেমন: BH74K92M1P' : 'যেমন: 72A9K3M1'}" style="text-transform:uppercase;" value="${pwState.lastTrx}">
+        <input class="pw-input" id="inp-trx" type="text" maxlength="16" placeholder="যেমন: BH74K92M1P" style="text-transform:uppercase;" value="${pwState.lastTrx}">
       </div>
 
       <button class="primary-btn bn" id="pw-submit-trx">✅ ভেরিফাই ও আনলক কোড নিন</button>
@@ -491,8 +488,7 @@ function renderPaywall() {
     `;
 
     document.getElementById("pw-close-btn").onclick = closePaywall;
-    document.getElementById("m-bkash").onclick = () => { pwState.method = "bkash"; renderPaywall(); };
-    document.getElementById("m-nagad").onclick = () => { pwState.method = "nagad"; renderPaywall(); };
+    document.getElementById("m-bkash").onclick = () => { pwState.method = "bkash"; };
     document.getElementById("pw-copy-num").onclick = () => copyTextSafe(payNum, `✓ ${payNum} কপি হয়েছে!`);
     document.getElementById("pw-has-code").onclick = () => { pwState.step = "enter_code"; renderPaywall(); };
     document.getElementById("pw-submit-trx").onclick = async () => {
@@ -699,7 +695,7 @@ function renderPaywall() {
       <div class="pw-err" id="pw-err"></div>
       <div class="pw-field">
         <label>Unlock Code</label>
-        <input class="pw-input" id="inp-existing-code" type="text" placeholder="SHORIF-XXXX-XXXX" style="text-align:center;letter-spacing:1px;text-transform:uppercase;">
+        <input class="pw-input" id="inp-existing-code" type="text" placeholder="NS-XXXX-XXXX" style="text-align:center;letter-spacing:1px;text-transform:uppercase;">
       </div>
       <button class="primary-btn bn" id="pw-verify-code" style="margin-bottom:10px;">🔓 আনলক করুন</button>
       <button class="secondary-btn bn" id="pw-back-pay" style="width:100%;">← নতুন করে ৳${payAmt} পেমেন্ট করুন</button>

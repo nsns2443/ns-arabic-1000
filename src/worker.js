@@ -1,15 +1,15 @@
 // ============================================================================
-// @Shorif — 1,000 Arabic Words for Kids (Cloudflare Worker v2.0)
+// @NS — 1,000 Arabic Words for Kids (Cloudflare Worker v2.0)
 // Handles: /api/*, /admin, D1 Auto-Migration, Duplicate TrxID Check,
 //          Gift Codes, Cloud Progress Sync, Google Sheet Backup & Static Assets
 // ============================================================================
 
 const CODE_ALPH = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DEFAULT_MASTER_CODES = [
-  { code: "SHORIF-VIP-1000", label: "Master VIP" },
-  { code: "SHORIF-FREE-2026", label: "Promo 2026" },
-  { code: "USTAD-SHORIF-10", label: "Ustad Batch 10" },
-  { code: "USTAD-SHORIF-20", label: "Ustad Batch 20" },
+  { code: "NS-VIP-1000", label: "Master VIP" },
+  { code: "NS-FREE-2026", label: "Promo 2026" },
+  { code: "USTAD-NS-10", label: "Ustad Batch 10" },
+  { code: "USTAD-NS-20", label: "Ustad Batch 20" },
 ];
 
 let schemaReady = false;
@@ -27,7 +27,7 @@ function jsonRes(data, status = 200, extraHeaders = {}) {
 
 function codeChecksum(part) {
   let h = 5381;
-  const s = "SHORIF10BDT::" + part;
+  const s = "NS10BDT::" + part;
   for (let i = 0; i < s.length; i++) {
     h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   }
@@ -52,30 +52,28 @@ function generateUnlockCode(trx, phone) {
     p1 += CODE_ALPH[h % CODE_ALPH.length];
     h = Math.imul(h ^ (h >>> 13), 1597334677) >>> 0;
   }
-  return `SHORIF-${p1}-${codeChecksum(p1)}`;
+  return `NS-${p1}-${codeChecksum(p1)}`;
 }
 
 function isValidLegacyChecksum(rawCode) {
   const c = (rawCode || "").trim().toUpperCase();
-  const m = c.match(/^SHORIF-([2-9A-HJ-NP-Z]{4})-([2-9A-HJ-NP-Z]{4})$/);
+  const m = c.match(/^NS-([2-9A-HJ-NP-Z]{4})-([2-9A-HJ-NP-Z]{4})$/);
   if (!m) return false;
   return codeChecksum(m[1]) === m[2];
 }
 
 function validateTrx(method, phone, trx) {
-  const cleanMethod = method === "nagad" ? "nagad" : "bkash";
+  const cleanMethod = "bkash";
   const cleanPhone = String(phone || "").replace(/[\s\-+]/g, "").replace(/^88/, "");
   if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
     return { ok: false, msg: "সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।" };
   }
   const cleanTrx = String(trx || "").trim().toUpperCase().replace(/\s+/g, "");
-  const minLen = cleanMethod === "bkash" ? 8 : 7;
+  const minLen = 8;
   if (cleanTrx.length < minLen || cleanTrx.length > 14 || !/^[A-Z0-9]+$/.test(cleanTrx)) {
     return {
       ok: false,
-      msg: cleanMethod === "bkash"
-        ? "সঠিক bKash Transaction ID দিন (সাধারণত ১০ অক্ষরের হয়)।"
-        : "সঠিক Nagad Transaction ID দিন (সাধারণত ৮ অক্ষরের হয়)।"
+      msg: "সঠিক bKash Transaction ID দিন (সাধারণত ১০ অক্ষরের হয়)।"
     };
   }
   const hasLetter = /[A-Z]/.test(cleanTrx);
@@ -83,7 +81,7 @@ function validateTrx(method, phone, trx) {
   const uniqueChars = new Set(cleanTrx.split("")).size;
   const banned = ["12345678", "123456789", "1234567890", "ABCDEFGH", "TEST1234", "FAKE1234", "00000000", "11111111"];
   if (!hasLetter || !hasDigit || uniqueChars < 4 || banned.some(b => cleanTrx.includes(b))) {
-    return { ok: false, msg: "অনুগ্রহ করে বিকাশ/নগদ SMS-এ পাওয়া আসল Transaction ID (অক্ষর ও সংখ্যা মিলিয়ে) দিন।" };
+    return { ok: false, msg: "অনুগ্রহ করে bKash SMS-এ পাওয়া আসল Transaction ID (অক্ষর ও সংখ্যা মিলিয়ে) দিন।" };
   }
   return { ok: true, method: cleanMethod, phone: cleanPhone, trx: cleanTrx };
 }
@@ -138,7 +136,7 @@ async function ensureSchema(db) {
 
 async function getSettings(env) {
   const settings = {
-    payNumber: env.PAY_NUMBER || "01631382361",
+    payNumber: env.PAY_NUMBER || "01312816484",
     payAmount: Number(env.PAY_AMOUNT || 20),
     verifyMode: env.VERIFY_MODE === "manual" ? "manual" : "instant",
     sheetWebhookUrl: env.SHEET_WEBHOOK_URL || "",
@@ -185,14 +183,14 @@ async function signToken(payloadStr, secret) {
 
 async function verifyAdminSession(request, env) {
   const cookie = request.headers.get("Cookie") || "";
-  const m = cookie.match(/(?:^|;\s*)shorif_admin_sess=([^;]+)/);
+  const m = cookie.match(/(?:^|;\s*)ns_admin_sess=([^;]+)/);
   if (!m) return false;
   const token = decodeURIComponent(m[1]);
   const parts = token.split(".");
   if (parts.length !== 2) return false;
   try {
     const payloadStr = atob(parts[0]);
-    const secret = (env.ADMIN_PASSWORD || "shorif2026") + "::SHORIF_HMAC_V2";
+    const secret = (env.ADMIN_PASSWORD || "ns2026") + "::NS_HMAC_V2";
     const expected = await signToken(payloadStr, secret);
     if (expected !== token) return false;
     const data = JSON.parse(payloadStr);
@@ -249,7 +247,7 @@ async function handleApi(request, env, ctx, url) {
     if (!env.DB) {
       // No D1 bound yet — still log to Google Sheet & return code seamlessly
       ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-        method: v.method === "bkash" ? "bKash" : "Nagad",
+        method: "bKash",
         phone: v.phone,
         trx: v.trx,
         amount: settings.payAmount,
@@ -289,7 +287,7 @@ async function handleApi(request, env, ctx, url) {
     ).bind(v.method, v.phone, v.trx, settings.payAmount, code, status, ip, country, now, now).run();
 
     ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-      method: v.method === "bkash" ? "bKash" : "Nagad",
+      method: "bKash",
       phone: v.phone,
       trx: v.trx,
       amount: settings.payAmount,
@@ -418,23 +416,23 @@ async function handleApi(request, env, ctx, url) {
   if (path === "/api/admin/login" && method === "POST") {
     let body = {};
     try { body = await request.json(); } catch (e) { return jsonRes({ ok: false }, 400); }
-    const expectedPwd = env.ADMIN_PASSWORD || "shorif2026";
+    const expectedPwd = env.ADMIN_PASSWORD || "ns2026";
     if (String(body.password || "") !== expectedPwd) {
       return jsonRes({ ok: false, msg: "Invalid password" }, 401);
     }
     const payload = JSON.stringify({ role: "admin", exp: Date.now() + 7 * 24 * 3600 * 1000 });
-    const secret = expectedPwd + "::SHORIF_HMAC_V2";
+    const secret = expectedPwd + "::NS_HMAC_V2";
     const token = await signToken(payload, secret);
     const secureFlag = url.protocol === "https:" ? "; Secure" : "";
     return jsonRes(
       { ok: true, usingDefaultPassword: !env.ADMIN_PASSWORD },
       200,
-      { "Set-Cookie": `shorif_admin_sess=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secureFlag}` }
+      { "Set-Cookie": `ns_admin_sess=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secureFlag}` }
     );
   }
 
   if (path === "/api/admin/logout" && method === "POST") {
-    return jsonRes({ ok: true }, 200, { "Set-Cookie": "shorif_admin_sess=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
+    return jsonRes({ ok: true }, 200, { "Set-Cookie": "ns_admin_sess=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
   }
 
   if (path.startsWith("/api/admin/")) {
@@ -517,7 +515,7 @@ async function handleApi(request, env, ctx, url) {
       if (!code) {
         const rand = Array.from(crypto.getRandomValues(new Uint8Array(4)))
           .map(b => CODE_ALPH[b % CODE_ALPH.length]).join("");
-        code = `SHORIF-${rand}-${codeChecksum(rand)}`;
+        code = `NS-${rand}-${codeChecksum(rand)}`;
       }
       const label = String(body.label || "Student / VIP").trim();
       const maxUses = Math.max(1, Number(body.max_uses || 50));
@@ -571,7 +569,7 @@ async function handleApi(request, env, ctx, url) {
       return new Response(csv, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="shorif-payments-${new Date().toISOString().slice(0, 10)}.csv"`,
+          "Content-Disposition": `attachment; filename="ns-payments-${new Date().toISOString().slice(0, 10)}.csv"`,
         },
       });
     }

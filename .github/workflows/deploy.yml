@@ -9,7 +9,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    name: Deploy @Shorif Arabic 1000
+    name: Deploy @NS Arabic 1000
     steps:
       - uses: actions/checkout@v4
       - name: Deploy Worker + Static Assets

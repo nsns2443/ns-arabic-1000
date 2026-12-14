@@ -1,4 +1,4 @@
--- Cloudflare D1 Schema for @Shorif — 1,000 Arabic Words for Kids (v2.0)
+-- Cloudflare D1 Schema for @NS — 1,000 Arabic Words for Kids (v2.0)
 -- Note: The Worker also auto-creates these tables on first API call!
 
 CREATE TABLE IF NOT EXISTS payments (

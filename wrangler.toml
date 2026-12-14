@@ -1,4 +1,4 @@
-name = "shorif-arabic-1000"
+name = "ns-arabic-1000"
 main = "src/worker.js"
 compatibility_date = "2025-10-01"
 
@@ -6,15 +6,16 @@ compatibility_date = "2025-10-01"
 directory = "./public"
 binding = "ASSETS"
 
-# STEP 2: Cloudflare Dashboard থেকে D1 database তৈরি করে তার database_id নিচে বসান।
-# (যদি শুরুতে D1 ছাড়া শুধু লাইভ দেখতে চান, তবে নিচের ৪ লাইনের শুরুতে # দিয়ে কমেন্ট করেও ডিপ্লয় করতে পারবেন!)
+# Cloudflare D1 Database (ns-arabic-db)
+# নোট: আপনার Cloudflare Dashboard -> D1 -> ns-arabic-db এর Database ID নিচের সাথে মিলিয়ে নিন।
 [[d1_databases]]
 binding = "DB"
-database_name = "shorif-arabic-db"
+database_name = "ns-arabic-db"
 database_id = "d7776a09-215d-436c-9084-be05b6111a88"
 
 [vars]
-PAY_NUMBER = "01631382361"
+PAY_NUMBER = "01312816484"
 PAY_AMOUNT = "20"
 VERIFY_MODE = "instant"
-SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycby1ZrzKKCEnE7ib6boaqbk6dHTJw6kxyOrlER44cVhyvgfcGcEePOnaHZHIRqA7-aCo/exec"
+# Google Sheet Apps Script Deploy করার পর পাওয়া Web App URL টি নিচে বসান (অথবা /admin -> Live Settings থেকে সরাসরি সেভ করুন)
+SHEET_WEBHOOK_URL = ""

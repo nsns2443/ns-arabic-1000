@@ -1,11 +1,11 @@
 {
-  "name": "shorif-arabic-1000",
+  "name": "ns-arabic-1000",
   "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute shorif-arabic-db --remote --file=./schema.sql"
+    "db:init": "wrangler d1 execute ns-arabic-db --remote --file=./schema.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

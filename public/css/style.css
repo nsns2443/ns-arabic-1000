@@ -659,7 +659,7 @@
     display: flex; align-items: center; gap: 6px;
   }
   .pw-methods {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px;
   }
   .pw-method-btn {
     border: 2px solid #E2E8F0; background: #FFFFFF; border-radius: 16px;
@@ -671,11 +671,7 @@
     border-color: #E2136E; background: #FDF2F8; color: #BE123C;
     box-shadow: 0 4px 12px rgba(226,19,110,0.16);
   }
-  .pw-method-btn.active-nagad {
-    border-color: #F97316; background: #FFF7ED; color: #C2410C;
-    box-shadow: 0 4px 12px rgba(249,115,22,0.16);
-  }
-  .pw-number-card {
+.pw-number-card {
     background: #FFFFFF; border: 2px dashed #94A3B8; border-radius: 18px;
     padding: 12px 14px; margin-bottom: 12px;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
