@@ -1,0 +1,18 @@
+{
+  "name": "@Shorif — 1,000 Arabic Words for Kids",
+  "short_name": "1000 Arabic",
+  "description": "Interactive 1,000 Arabic Words learning app for kids with studio voiceovers and timed quiz challenges.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFDF5",
+  "theme_color": "#38BDF8",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+name = "shorif-arabic-1000"
+main = "src/worker.js"
+compatibility_date = "2025-10-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# STEP 2: Cloudflare Dashboard থেকে D1 database তৈরি করে তার database_id নিচে বসান।
+# (যদি শুরুতে D1 ছাড়া শুধু লাইভ দেখতে চান, তবে নিচের ৪ লাইনের শুরুতে # দিয়ে কমেন্ট করেও ডিপ্লয় করতে পারবেন!)
+[[d1_databases]]
+binding = "DB"
+database_name = "shorif-arabic-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+PAY_NUMBER = "01631382361"
+PAY_AMOUNT = "20"
+VERIFY_MODE = "instant"
+SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycby1ZrzKKCEnE7ib6boaqbk6dHTJw6kxyOrlER44cVhyvgfcGcEePOnaHZHIRqA7-aCo/exec"

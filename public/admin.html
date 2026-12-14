@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@Shorif Admin — 1,000 Arabic Words</title>
+<style>
+  :root {
+    --bg: #F1F5F9; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B;
+    --line: #E2E8F0; --blue: #0284C7; --green: #16A34A; --amber: #D97706; --red: #DC2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 13.5px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 14px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 10px 14px; margin-bottom: 12px;
+  }
+  .brand { font-weight: 900; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--line); background: #FFFFFF; color: var(--ink);
+    border-radius: 9px; padding: 6px 11px; font-weight: 700; font-size: 12.5px; white-space: nowrap;
+  }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #FFF; }
+  .btn-green { background: var(--green); border-color: var(--green); color: #FFF; }
+  .btn-red { background: #FEF2F2; border-color: #FECACA; color: var(--red); }
+  .btn-amber { background: #FFFBEB; border-color: #FDE68A; color: var(--amber); }
+  .warn-banner {
+    background: #FEF3C7; border: 1px solid #F59E0B; color: #78350F;
+    border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; }
+  .stat-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .stat-val { font-size: 21px; font-weight: 900; margin-top: 2px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab { cursor: pointer; border: 1px solid var(--line); background: #FFF; padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 12.5px; color: var(--muted); }
+  .tab.active { background: var(--blue); border-color: var(--blue); color: #FFF; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  input, select {
+    border: 1px solid #CBD5E1; border-radius: 9px; padding: 7px 10px; font-size: 13px; background: #FFF; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--blue); }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #F8FAFC; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .b-approved { background: #DCFCE7; color: #166534; }
+  .b-pending { background: #FEF3C7; color: #92400E; }
+  .b-revoked { background: #FEE2E2; color: #991B1B; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; }
+  .actions { display: flex; gap: 5px; flex-wrap: nowrap; }
+  .login-box { max-width: 360px; margin: 72px auto; background: #FFF; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select { width: 100%; }
+  .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0F172A; color: #FFF; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="wrap" id="app"></div>
+
+<script>
+const app = document.getElementById("app");
+let activeTab = "payments"; // payments | codes | settings
+let overview = null;
+let searchQ = "";
+let statusFilter = "all";
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  setTimeout(() => (el.style.display = "none"), 2200);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({ ok: false, msg: "Server error" }));
+  return { status: res.status, data };
+}
+
+function renderLogin(errMsg = "") {
+  app.innerHTML = `
+    <div class="login-box">
+      <div style="font-size:20px;font-weight:900;margin-bottom:4px;">🔐 @Shorif Admin</div>
+      <div style="font-size:12.5px;color:#64748B;margin-bottom:14px;">1,000 Arabic Words — Cloudflare D1 Dashboard</div>
+      ${errMsg ? `<div style="background:#FEF2F2;color:#DC2626;padding:8px 10px;border-radius:9px;margin-bottom:10px;font-weight:700;font-size:12px;">${errMsg}</div>` : ""}
+      <div class="field">
+        <label>Admin Password</label>
+        <input type="password" id="pwd" placeholder="Enter ADMIN_PASSWORD" autofocus>
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:9px;" id="btn-login">Sign In</button>
+      <div style="margin-top:12px;text-align:center;">
+        <a href="/" style="font-size:12px;color:#0284C7;font-weight:700;text-decoration:none;">← Back to App</a>
+      </div>
+    </div>
+  `;
+  const go = async () => {
+    const pwd = document.getElementById("pwd").value;
+    const { data } = await api("/api/admin/login", { method: "POST", body: JSON.stringify({ password: pwd }) });
+    if (data.ok) loadOverview();
+    else renderLogin(data.msg || "Wrong password");
+  };
+  document.getElementById("btn-login").onclick = go;
+  document.getElementById("pwd").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+}
+
+async function loadOverview() {
+  const qs = new URLSearchParams({ q: searchQ, status: statusFilter });
+  const { status, data } = await api("/api/admin/overview?" + qs.toString());
+  if (status === 401) { renderLogin(); return; }
+  if (!data.ok) {
+    app.innerHTML = `<div class="card"><strong>Error:</strong> ${data.msg || "Could not load dashboard"}</div>`;
+    return;
+  }
+  overview = data;
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const s = overview.stats;
+  const set = overview.settings;
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">🕌 @Shorif Admin <span style="font-size:11px;font-weight:700;color:#64748B;">Cloudflare D1</span></div>
+      <div style="display:flex;gap:6px;">
+        <a href="/" class="btn" style="text-decoration:none;">↗ App</a>
+        <a href="/api/admin/export-csv" class="btn">⬇ CSV</a>
+        <button class="btn btn-red" id="btn-logout">Logout</button>
+      </div>
+    </div>
+
+    ${overview.usingDefaultPassword ? `
+      <div class="warn-banner">⚠️ Security Notice: Using default password (shorif2026). Set <code>ADMIN_PASSWORD</code> secret in Cloudflare Worker Settings!</div>
+    ` : ""}
+
+    <div class="stats">
+      <div class="stat"><div class="stat-lbl">Revenue</div><div class="stat-val" style="color:#16A34A;">৳${s.revenue}</div></div>
+      <div class="stat"><div class="stat-lbl">Approved</div><div class="stat-val" style="color:#0284C7;">${s.approved}</div></div>
+      <div class="stat"><div class="stat-lbl">Pending</div><div class="stat-val" style="color:#D97706;">${s.pending}</div></div>
+      <div class="stat"><div class="stat-lbl">Revoked</div><div class="stat-val" style="color:#DC2626;">${s.revoked}</div></div>
+      <div class="stat"><div class="stat-lbl">Cloud Learners</div><div class="stat-val">${s.learners}</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab ${activeTab === 'payments' ? 'active' : ''}" data-t="payments">💳 Payments (${s.totalPayments})</button>
+      <button class="tab ${activeTab === 'codes' ? 'active' : ''}" data-t="codes">🔑 Gift / Student Codes (${overview.giftCodes.length})</button>
+      <button class="tab ${activeTab === 'settings' ? 'active' : ''}" data-t="settings">⚙️ Live Settings</button>
+    </div>
+
+    <div id="tab-body"></div>
+  `;
+
+  document.getElementById("btn-logout").onclick = async () => {
+    await api("/api/admin/logout", { method: "POST" });
+    renderLogin();
+  };
+  document.querySelectorAll(".tab").forEach(b => {
+    b.onclick = () => { activeTab = b.dataset.t; renderDashboard(); };
+  });
+
+  const body = document.getElementById("tab-body");
+  if (activeTab === "payments") renderPaymentsTab(body);
+  else if (activeTab === "codes") renderCodesTab(body);
+  else renderSettingsTab(body, set);
+}
+
+function renderPaymentsTab(el) {
+  el.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <input id="inp-q" placeholder="Search phone, TrxID, code..." value="${searchQ}" style="flex:1;min-width:180px;">
+        <select id="sel-st">
+          <option value="all" ${statusFilter==='all'?'selected':''}>All Status</option>
+          <option value="pending" ${statusFilter==='pending'?'selected':''}>Pending</option>
+          <option value="approved" ${statusFilter==='approved'?'selected':''}>Approved</option>
+          <option value="revoked" ${statusFilter==='revoked'?'selected':''}>Revoked</option>
+        </select>
+        <button class="btn btn-primary" id="btn-search">Search</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Method</th><th>Phone</th><th>TrxID</th><th>Code</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            ${overview.payments.length === 0 ? `<tr><td colspan="7" style="text-align:center;color:#64748B;padding:18px;">No payments recorded yet.</td></tr>` : overview.payments.map(p => `
+              <tr>
+                <td>${(p.created_at || "").slice(0, 16).replace("T", " ")}</td>
+                <td>${p.method === 'bkash' ? '💗 bKash' : '🧡 Nagad'} ৳${p.amount}</td>
+                <td class="mono">${p.phone}</td>
+                <td class="mono">${p.trx}</td>
+                <td class="mono">${p.code}</td>
+                <td><span class="badge b-${p.status}">${p.status.toUpperCase()}</span></td>
+                <td>
+                  <div class="actions">
+                    ${p.status !== 'approved' ? `<button class="btn btn-green" data-act="approve" data-id="${p.id}">Approve</button>` : ''}
+                    ${p.status !== 'revoked' ? `<button class="btn btn-red" data-act="revoke" data-id="${p.id}">Revoke</button>` : ''}
+                    <a class="btn" style="text-decoration:none;" target="_blank" href="https://wa.me/88${p.phone}?text=${encodeURIComponent('আসসালামু আলাইকুম! আপনার 1,000 Arabic Words আনলক কোড: ' + p.code)}">WA</a>
+                  </div>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  const doSearch = () => {
+    searchQ = document.getElementById("inp-q").value;
+    statusFilter = document.getElementById("sel-st").value;
+    loadOverview();
+  };
+  document.getElementById("btn-search").onclick = doSearch;
+  document.getElementById("sel-st").onchange = doSearch;
+  document.getElementById("inp-q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+  el.querySelectorAll("[data-act]").forEach(btn => {
+    btn.onclick = async () => {
+      const id = Number(btn.dataset.id);
+      const status = btn.dataset.act === "approve" ? "approved" : "revoked";
+      const { data } = await api("/api/admin/payments/status", { method: "POST", body: JSON.stringify({ id, status }) });
+      if (data.ok) { toast("Updated to " + status); loadOverview(); }
+    };
+  });
+}
+
+function renderCodesTab(el) {
+  el.innerHTML = `
+    <div class="card">
+      <div style="font-weight:900;margin-bottom:10px;">➕ Create Custom Gift / Student Code</div>
+      <div class="grid-2">
+        <div class="field"><label>Custom Code (blank = auto SHORIF-XXXX-XXXX)</label><input id="c-code" placeholder="e.g. MADRASA-2026" style="text-transform:uppercase;"></div>
+        <div class="field"><label>Label / Note</label><input id="c-label" placeholder="e.g. Class 4 Students"></div>
+        <div class="field"><label>Max Uses</label><input id="c-max" type="number" value="50" min="1"></div>
+        <div class="field"><label>Expires At (Optional, YYYY-MM-DD)</label><input id="c-exp" type="date"></div>
+      </div>
+      <button class="btn btn-primary" id="btn-add-code">Create Code</button>
+    </div>
+
+    <div class="card">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Code</th><th>Label</th><th>Used / Max</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${overview.giftCodes.map(c => `
+              <tr>
+                <td class="mono">${c.code}</td>
+                <td>${c.label || '-'}</td>
+                <td>${c.used_count} / ${c.max_uses}</td>
+                <td>${c.expires_at || 'Never'}</td>
+                <td><span class="badge ${c.active ? 'b-approved' : 'b-revoked'}">${c.active ? 'ACTIVE' : 'OFF'}</span></td>
+                <td class="actions">
+                  <button class="btn ${c.active ? 'btn-amber' : 'btn-green'}" data-toggle="${c.code}" data-next="${c.active ? 0 : 1}">${c.active ? 'Disable' : 'Enable'}</button>
+                  <button class="btn btn-red" data-del="${c.code}">Delete</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  document.getElementById("btn-add-code").onclick = async () => {
+    const body = {
+      code: document.getElementById("c-code").value,
+      label: document.getElementById("c-label").value,
+      max_uses: Number(document.getElementById("c-max").value || 50),
+      expires_at: document.getElementById("c-exp").value,
+    };
+    const { data } = await api("/api/admin/codes/create", { method: "POST", body: JSON.stringify(body) });
+    if (data.ok) { toast("Created: " + data.code); loadOverview(); }
+  };
+  el.querySelectorAll("[data-toggle]").forEach(b => {
+    b.onclick = async () => {
+      await api("/api/admin/codes/toggle", { method: "POST", body: JSON.stringify({ code: b.dataset.toggle, active: Number(b.dataset.next) }) });
+      toast("Code status updated"); loadOverview();
+    };
+  });
+  el.querySelectorAll("[data-del]").forEach(b => {
+    b.onclick = async () => {
+      if (!confirm("Delete code " + b.dataset.del + "?")) return;
+      await api("/api/admin/codes/delete", { method: "POST", body: JSON.stringify({ code: b.dataset.del }) });
+      toast("Deleted"); loadOverview();
+    };
+  });
+}
+
+function renderSettingsTab(el, set) {
+  el.innerHTML = `
+    <div class="card">
+      <div style="font-weight:900;margin-bottom:10px;">⚙️ Live App Settings (Updates Immediately Without Redeploy!)</div>
+      <div class="grid-2">
+        <div class="field"><label>bKash / Nagad Personal Number</label><input id="s-num" value="${set.payNumber || ''}"></div>
+        <div class="field"><label>Lifetime Unlock Price (BDT ৳)</label><input id="s-amt" type="number" value="${set.payAmount || 20}"></div>
+        <div class="field">
+          <label>Payment Verification Mode</label>
+          <select id="s-mode">
+            <option value="instant" ${set.verifyMode==='instant'?'selected':''}>Instant Auto-Unlock (Can revoke fake TrxIDs later)</option>
+            <option value="manual" ${set.verifyMode==='manual'?'selected':''}>Manual Admin Approval (Strict — Approve from panel first)</option>
+          </select>
+        </div>
+        <div class="field"><label>Google Sheets Backup Webhook URL</label><input id="s-sheet" value="${set.sheetWebhookUrl || ''}"></div>
+      </div>
+      <button class="btn btn-primary" id="btn-save-set">💾 Save Settings</button>
+    </div>
+  `;
+  document.getElementById("btn-save-set").onclick = async () => {
+    const body = {
+      payNumber: document.getElementById("s-num").value,
+      payAmount: Number(document.getElementById("s-amt").value),
+      verifyMode: document.getElementById("s-mode").value,
+      sheetWebhookUrl: document.getElementById("s-sheet").value,
+    };
+    const { data } = await api("/api/admin/settings", { method: "POST", body: JSON.stringify(body) });
+    if (data.ok) { toast("Settings saved live!"); loadOverview(); }
+  };
+}
+
+loadOverview();
+</script>
+</body>
+</html>
