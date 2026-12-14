@@ -22,7 +22,7 @@
    - Add Secret: `ADMIN_PASSWORD` = your strong password (default fallback: `ns2026`).
 6. Open `https://ns-arabic-1000.<your-subdomain>.workers.dev/admin`.
 
-## Google Sheet Backup Setup
+## Google Sheet Backup Setup 
 1. Open your Google Sheet (`ns-arabic-1000`) -> **Extensions -> Apps Script**.
 2. Copy all code from `google-apps-script.js` and paste it there, then Save.
 3. Click **Deploy -> New deployment -> Web app** (`Execute as: Me`, `Who has access: Anyone`).
