@@ -1,10 +1,10 @@
-# @NS — 1,000 Arabic Words for Kids (v2.0 Cloudflare Edition)
+# @NS — 1,000 Arabic Words for Kids (v2.1 HD Cloudflare Edition)
 
 ## What's Included
 1. **140x Faster Load:** Split into ~50 KB app shell + 125 on-demand episode audio packs (`public/assets/ep/`) + 8 WebP images (`public/assets/images/`).
 2. **PWA + Offline Mode:** Installable on Android/iOS (`manifest.json` + `sw.js`).
 3. **Cloudflare Worker + D1 Backend (`src/worker.js`):**
-   - bKash-only Payment (`01312816484`) with Duplicate TrxID protection
+   - bKash Payment (`01312816484` — ৳30 Lifetime, Payment option only) with Duplicate TrxID protection
    - Instant OR Manual Approval mode (toggleable live from `/admin`)
    - Code revocation & Custom Gift/Student Code Manager (`NS-XXXX-XXXX`)
    - Cloud Progress Sync across devices (by Unlock Code)

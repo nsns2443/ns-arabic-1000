@@ -61,7 +61,7 @@ function preloadEpisodeAudio(epId) {
 // Live Config (fetched from Cloudflare Worker /api/config, with safe defaults)
 const APP_CONFIG = {
   payNumber: "01312816484",
-  payAmount: 20,
+  payAmount: 30,
   verifyMode: "instant", // "instant" | "manual"
   sheetWebhookUrl: "",
   apiAvailable: false,
@@ -137,7 +137,7 @@ function logPaymentToSheetFallback(method, phone, trx, code) {
       mode: "no-cors",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        method: "bKash",
+        method: "bKash Payment",
         phone,
         trx,
         amount: APP_CONFIG.payAmount,
@@ -444,34 +444,44 @@ function renderPaywall() {
     pwState.method = "bkash";
     const mName = "bKash";
     const isManual = APP_CONFIG.verifyMode === "manual";
+    const icoLock = `<svg class="pw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+    const icoPay = `<svg class="pw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>`;
+    const icoCopy = `<svg class="pw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const icoWarn = `<svg class="pw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    const icoCheck = `<svg class="pw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>`;
     card.innerHTML = `
       <button class="pw-close" id="pw-close-btn" aria-label="Close">✕</button>
-      <div class="pw-hero-badge">🔓 একবার ৳${payAmt} পেমেন্ট • আজীবন এক্সেস</div>
+      <div class="pw-hero-badge">${icoLock}<span>একবার ৳${payAmt} পেমেন্ট • আজীবন এক্সেস</span></div>
       <div class="pw-title">১,০০০ আরবি শব্দ আনলক করুন</div>
-      ${pwState.reasonText ? `<div class="pw-sub" style="margin-bottom:10px;color:#0369A1;font-weight:700;">${pwState.reasonText}</div>` : `<div class="pw-sub" style="margin-bottom:10px;">নিচের bKash নম্বরে মাত্র <strong>৳${payAmt} Send Money</strong> করে Transaction ID বসালেই ${isManual ? 'ভেরিফিকেশন শেষে' : 'অটো'} আনলক কোড পাবেন।</div>`}
+      ${pwState.reasonText ? `<div class="pw-sub" style="margin-bottom:10px;color:#0369A1;font-weight:700;">${pwState.reasonText}</div>` : `<div class="pw-sub" style="margin-bottom:10px;">নিচের নম্বরে <strong>bKash Payment</strong> অপশনে যেয়ে মাত্র <strong>৳${payAmt} Payment</strong> করে Transaction ID বসালেই ${isManual ? 'ভেরিফিকেশন শেষে' : 'অটো'} আনলক কোড পাবেন।</div>`}
 
       <div class="pw-methods">
-        <button class="pw-method-btn active-bkash" id="m-bkash" type="button">💗 bKash Payment (Send Money)</button>
+        <button class="pw-method-btn active-bkash" id="m-bkash" type="button">${icoPay}<span>bKash Payment</span></button>
       </div>
 
       <div class="pw-number-card">
         <div>
-          <div class="pw-num-lbl">${mName} পার্সোনাল (Send Money • ৳${payAmt})</div>
+          <div class="pw-num-lbl">bKash Payment <span class="pw-amt-pill">৳${payAmt}</span></div>
           <div class="pw-num-val">${payNum}</div>
         </div>
-        <button class="pw-copy-btn bn" id="pw-copy-num">📋 কপি</button>
+        <button class="pw-copy-btn bn" id="pw-copy-num">${icoCopy}<span>কপি</span></button>
+      </div>
+
+      <div class="pw-pay-warn">
+        ${icoWarn}
+        <span>এটি <strong>Payment নম্বর</strong>, তাই <strong>Send Money</strong> করা যাবে না।</span>
       </div>
 
       <div class="pw-steps">
-        ১. আপনার <strong>${mName}</strong> অ্যাপ থেকে <strong>Send Money</strong> করুন <strong>৳${payAmt}</strong>।<br>
-        ২. পেমেন্ট শেষে পাওয়া <strong>Transaction ID (TrxID)</strong> কপি করুন।<br>
-        ৩. নিচে বসিয়ে সাবমিট করলেই ${isManual ? 'অ্যাডমিন যাচাই করে সাথে সাথে আনলক করে দেবেন!' : 'সাথে সাথে আনলক কোড তৈরি হবে!'}
+        <div class="pw-step-row"><span class="pw-step-num">১</span><span>আপনার <strong>${mName}</strong> অ্যাপের <strong>Payment</strong> অপশনে যেয়ে <strong>৳${payAmt} Payment</strong> করুন।</span></div>
+        <div class="pw-step-row"><span class="pw-step-num">২</span><span>পেমেন্ট শেষে পাওয়া <strong>Transaction ID (TrxID)</strong> কপি করুন।</span></div>
+        <div class="pw-step-row"><span class="pw-step-num">৩</span><span>নিচে বসিয়ে সাবমিট করলেই ${isManual ? 'অ্যাডমিন যাচাই করে সাথে সাথে আনলক করে দেবেন!' : 'সাথে সাথে আনলক কোড তৈরি হবে!'}</span></div>
       </div>
 
       <div class="pw-err" id="pw-err"></div>
 
       <div class="pw-field">
-        <label>আপনার ${mName} নম্বর (যে নম্বর থেকে টাকা পাঠিয়েছেন)</label>
+        <label>আপনার ${mName} নম্বর (যে নম্বর থেকে Payment করেছেন)</label>
         <input class="pw-input" id="inp-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="01XXXXXXXXX" value="${pwState.lastPhone}">
       </div>
       <div class="pw-field">
@@ -479,7 +489,7 @@ function renderPaywall() {
         <input class="pw-input" id="inp-trx" type="text" maxlength="16" placeholder="যেমন: BH74K92M1P" style="text-transform:uppercase;" value="${pwState.lastTrx}">
       </div>
 
-      <button class="primary-btn bn" id="pw-submit-trx">✅ ভেরিফাই ও আনলক কোড নিন</button>
+      <button class="primary-btn bn pw-cta-btn" id="pw-submit-trx">${icoCheck}<span>ভেরিফাই ও আনলক কোড নিন</span></button>
 
       <div class="pw-foot-links">
         <button class="pw-link-btn bn" id="pw-has-code">আগে থেকেই কোড আছে?</button>
