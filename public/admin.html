@@ -51,6 +51,10 @@
   .b-approved { background: #DCFCE7; color: #166534; }
   .b-pending { background: #FEF3C7; color: #92400E; }
   .b-revoked { background: #FEE2E2; color: #991B1B; }
+  .b-high { background: #DCFCE7; color: #166534; }
+  .b-good { background: #E0F2FE; color: #0369A1; }
+  .b-moderate { background: #FEF3C7; color: #92400E; }
+  .b-low { background: #F1F5F9; color: #475569; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; }
   .actions { display: flex; gap: 5px; flex-wrap: nowrap; }
   .login-box { max-width: 360px; margin: 72px auto; background: #FFF; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
@@ -67,7 +71,9 @@
 
 <script>
 const app = document.getElementById("app");
-let activeTab = "payments"; // payments | codes | settings
+let activeTab = "payments"; // payments | analytics | codes | settings
+let analyticsFilter = "all";
+let analyticsQ = "";
 let overview = null;
 let searchQ = "";
 let statusFilter = "all";
@@ -153,6 +159,7 @@ function renderDashboard() {
 
     <div class="tabs">
       <button class="tab ${activeTab === 'payments' ? 'active' : ''}" data-t="payments">💳 Payments (${s.totalPayments})</button>
+      <button class="tab ${activeTab === 'analytics' ? 'active' : ''}" data-t="analytics">📊 Usage & Value (${(overview.analyticsSummary && overview.analyticsSummary.totalUsers) || 0})</button>
       <button class="tab ${activeTab === 'codes' ? 'active' : ''}" data-t="codes">🔑 Gift / Student Codes (${overview.giftCodes.length})</button>
       <button class="tab ${activeTab === 'settings' ? 'active' : ''}" data-t="settings">⚙️ Live Settings</button>
     </div>
@@ -170,6 +177,7 @@ function renderDashboard() {
 
   const body = document.getElementById("tab-body");
   if (activeTab === "payments") renderPaymentsTab(body);
+  else if (activeTab === "analytics") renderAnalyticsTab(body);
   else if (activeTab === "codes") renderCodesTab(body);
   else renderSettingsTab(body, set);
 }
@@ -190,21 +198,23 @@ function renderPaymentsTab(el) {
       <div class="tbl-wrap">
         <table>
           <thead>
-            <tr><th>Date</th><th>Method</th><th>Phone</th><th>TrxID</th><th>Code</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>Date</th><th>Method</th><th>Phone</th><th>TrxID</th><th>Code</th><th>Device Lock</th><th>Status</th><th>Actions</th></tr>
           </thead>
           <tbody>
-            ${overview.payments.length === 0 ? `<tr><td colspan="7" style="text-align:center;color:#64748B;padding:18px;">No payments recorded yet.</td></tr>` : overview.payments.map(p => `
+            ${overview.payments.length === 0 ? `<tr><td colspan="8" style="text-align:center;color:#64748B;padding:18px;">No payments recorded yet.</td></tr>` : overview.payments.map(p => `
               <tr>
                 <td>${(p.created_at || "").slice(0, 16).replace("T", " ")}</td>
                 <td>${'💗 bKash Payment'} ৳${p.amount}</td>
                 <td class="mono">${p.phone}</td>
                 <td class="mono">${p.trx}</td>
                 <td class="mono">${p.code}</td>
+                <td>${p.device_id ? `<span class="badge b-good" title="${p.device_id}">🔒 ${p.device_label || 'Locked'}</span>` : `<span class="badge b-low">Not Bound</span>`}</td>
                 <td><span class="badge b-${p.status}">${p.status.toUpperCase()}</span></td>
                 <td>
                   <div class="actions">
                     ${p.status !== 'approved' ? `<button class="btn btn-green" data-act="approve" data-id="${p.id}">Approve</button>` : ''}
                     ${p.status !== 'revoked' ? `<button class="btn btn-red" data-act="revoke" data-id="${p.id}">Revoke</button>` : ''}
+                    ${p.device_id ? `<button class="btn btn-amber" data-reset-dev="${p.id}" title="Allow user to switch to a new phone">🔓 Reset Device</button>` : ''}
                     <a class="btn" style="text-decoration:none;" target="_blank" href="https://wa.me/88${p.phone}?text=${encodeURIComponent('আসসালামু আলাইকুম! আপনার 1,000 Arabic Words আনলক কোড: ' + p.code)}">WA</a>
                   </div>
                 </td>
@@ -232,6 +242,85 @@ function renderPaymentsTab(el) {
       if (data.ok) { toast("Updated to " + status); loadOverview(); }
     };
   });
+
+  el.querySelectorAll("[data-reset-dev]").forEach(btn => {
+    btn.onclick = async () => {
+      const id = Number(btn.dataset.resetDev);
+      if (!confirm("Reset device lock? The user will be able to activate this code on a new device once.")) return;
+      const { data } = await api("/api/admin/payments/reset-device", { method: "POST", body: JSON.stringify({ id }) });
+      if (data.ok) { toast("Device lock reset!"); loadOverview(); }
+    };
+  });
+}
+
+function renderAnalyticsTab(el) {
+  const sum = overview.analyticsSummary || {};
+  const list = overview.analytics || [];
+  const q = analyticsQ.trim().toUpperCase();
+  const filtered = list.filter(u => {
+    if (analyticsFilter === "paid" && !u.is_paid) return false;
+    if (analyticsFilter === "free" && u.is_paid) return false;
+    if (q) {
+      const hay = `${u.code || ''} ${u.phone || ''} ${u.device_label || ''} ${u.device_id || ''}`.toUpperCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const tierLabel = (t, sc) => {
+    if (t === "high") return `<span class="badge b-high">🔥 High (${sc}%)</span>`;
+    if (t === "good") return `<span class="badge b-good">✅ Good (${sc}%)</span>`;
+    if (t === "moderate") return `<span class="badge b-moderate">🟡 Mid (${sc}%)</span>`;
+    return `<span class="badge b-low">⚪ Low (${sc}%)</span>`;
+  };
+  el.innerHTML = `
+    <div class="stats" style="margin-bottom:14px;">
+      <div class="stat"><div class="stat-lbl">Active Today (24h)</div><div class="stat-val" style="color:#16A34A;">${sum.activeToday || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Active (7 Days)</div><div class="stat-val" style="color:#0284C7;">${sum.active7d || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Total Sessions</div><div class="stat-val">${sum.totalSessions || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Total Word Taps</div><div class="stat-val" style="color:#9333EA;">${sum.totalTaps || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Avg Words (Paid)</div><div class="stat-val" style="color:#EA580C;">${sum.avgPaidWords || 0}</div></div>
+      <div class="stat"><div class="stat-lbl">Repeat Users</div><div class="stat-val" style="color:#0F766E;">${sum.retentionPct || 0}%</div></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:900;margin-bottom:10px;">📊 User Usage & App Value Breakdown</div>
+      <div class="toolbar">
+        <input id="an-q" placeholder="Search phone, code, device..." value="${analyticsQ}" style="flex:1;min-width:180px;">
+        <select id="an-filter">
+          <option value="all" ${analyticsFilter==='all'?'selected':''}>All Users (${list.length})</option>
+          <option value="paid" ${analyticsFilter==='paid'?'selected':''}>Paid Users (${sum.paidUsers || 0})</option>
+          <option value="free" ${analyticsFilter==='free'?'selected':''}>Free Preview (${sum.freeUsers || 0})</option>
+        </select>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>User / Code</th><th>Device</th><th>Opens</th><th>Word Taps</th><th>Learned</th><th>Quizzes</th><th>Time</th><th>Last Active</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            ${filtered.length === 0 ? `<tr><td colspan="9" style="text-align:center;color:#64748B;padding:18px;">No usage data recorded yet. Open the app to start tracking.</td></tr>` : filtered.map(u => `
+              <tr>
+                <td>
+                  <div class="mono" style="font-weight:800;">${u.is_paid ? (u.code || 'PAID') : 'FREE USER'}</div>
+                  <div style="font-size:11px;color:#64748B;">${u.phone ? u.phone : (u.device_id || '').slice(0, 14)}</div>
+                </td>
+                <td>${u.device_label || 'Web'}</td>
+                <td style="font-weight:800;">${u.sessions_count || 0}x</td>
+                <td>${u.word_taps || 0}</td>
+                <td><b>${u.learned_count || 0}</b> / 1000</td>
+                <td>${u.quizzes_played || 0}</td>
+                <td>${u.activeMinutes || 0} min</td>
+                <td>${(u.last_seen || "").slice(0, 16).replace("T", " ")}</td>
+                <td>${tierLabel(u.valueTier, u.valueScore)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  document.getElementById("an-filter").onchange = (e) => { analyticsFilter = e.target.value; renderAnalyticsTab(el); };
+  document.getElementById("an-q").oninput = (e) => { analyticsQ = e.target.value; renderAnalyticsTab(el); };
 }
 
 function renderCodesTab(el) {

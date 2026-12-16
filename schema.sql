@@ -1,5 +1,5 @@
--- Cloudflare D1 Schema for @NS — 1,000 Arabic Words for Kids (v2.0)
--- Note: The Worker also auto-creates these tables on first API call!
+-- Cloudflare D1 Schema for @NS — 1,000 Arabic Words for Kids (v2.3)
+-- Note: The Worker also auto-creates and auto-migrates these tables on first API call!
 
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS payments (
   ip TEXT DEFAULT '',
   country TEXT DEFAULT '',
   note TEXT DEFAULT '',
+  device_id TEXT DEFAULT '',
+  device_label TEXT DEFAULT '',
+  device_bound_at TEXT DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -39,4 +42,22 @@ CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_analytics (
+  actor_id TEXT PRIMARY KEY,
+  is_paid INTEGER NOT NULL DEFAULT 0,
+  code TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  device_id TEXT DEFAULT '',
+  device_label TEXT DEFAULT '',
+  sessions_count INTEGER NOT NULL DEFAULT 0,
+  word_taps INTEGER NOT NULL DEFAULT 0,
+  episodes_opened INTEGER NOT NULL DEFAULT 0,
+  quizzes_played INTEGER NOT NULL DEFAULT 0,
+  learned_count INTEGER NOT NULL DEFAULT 0,
+  stars INTEGER NOT NULL DEFAULT 0,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  first_seen TEXT NOT NULL,
+  last_seen TEXT NOT NULL
 );

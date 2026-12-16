@@ -86,6 +86,29 @@ function validateTrx(method, phone, trx) {
   return { ok: true, method: cleanMethod, phone: cleanPhone, trx: cleanTrx };
 }
 
+function cleanDeviceId(raw) {
+  return String(raw || "").trim().replace(/[^a-zA-Z0-9_\-]/g, "").slice(0, 64);
+}
+function cleanDeviceLabel(raw) {
+  return String(raw || "").trim().slice(0, 80);
+}
+function computeValueRating(row) {
+  const sessions = Number(row.sessions_count || 0);
+  const taps = Number(row.word_taps || 0);
+  const learned = Number(row.learned_count || 0);
+  const quizzes = Number(row.quizzes_played || 0);
+  const mins = Math.round(Number(row.active_seconds || 0) / 60);
+  const score = Math.min(100,
+    Math.min(30, sessions * 6) +
+    Math.min(30, Math.round(learned * 0.4)) +
+    Math.min(20, Math.round(taps * 0.25)) +
+    Math.min(10, quizzes * 3) +
+    Math.min(10, Math.round(mins * 0.5))
+  );
+  const tier = score >= 65 ? "high" : score >= 35 ? "good" : score >= 15 ? "moderate" : "low";
+  return { score, tier, mins };
+}
+
 async function ensureSchema(db) {
   if (!db || schemaReady) return;
   const now = new Date().toISOString();
@@ -101,6 +124,9 @@ async function ensureSchema(db) {
       ip TEXT DEFAULT '',
       country TEXT DEFAULT '',
       note TEXT DEFAULT '',
+      device_id TEXT DEFAULT '',
+      device_label TEXT DEFAULT '',
+      device_bound_at TEXT DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
@@ -126,11 +152,35 @@ async function ensureSchema(db) {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS user_analytics (
+      actor_id TEXT PRIMARY KEY,
+      is_paid INTEGER NOT NULL DEFAULT 0,
+      code TEXT DEFAULT '',
+      phone TEXT DEFAULT '',
+      device_id TEXT DEFAULT '',
+      device_label TEXT DEFAULT '',
+      sessions_count INTEGER NOT NULL DEFAULT 0,
+      word_taps INTEGER NOT NULL DEFAULT 0,
+      episodes_opened INTEGER NOT NULL DEFAULT 0,
+      quizzes_played INTEGER NOT NULL DEFAULT 0,
+      learned_count INTEGER NOT NULL DEFAULT 0,
+      stars INTEGER NOT NULL DEFAULT 0,
+      active_seconds INTEGER NOT NULL DEFAULT 0,
+      first_seen TEXT NOT NULL,
+      last_seen TEXT NOT NULL
+    )`),
     ...DEFAULT_MASTER_CODES.map(c =>
       db.prepare(`INSERT OR IGNORE INTO gift_codes (code, label, max_uses, used_count, active, created_at) VALUES (?, ?, 9999, 0, 1, ?)`)
         .bind(c.code, c.label, now)
     ),
   ]);
+  for (const colSql of [
+    "ALTER TABLE payments ADD COLUMN device_id TEXT DEFAULT ''",
+    "ALTER TABLE payments ADD COLUMN device_label TEXT DEFAULT ''",
+    "ALTER TABLE payments ADD COLUMN device_bound_at TEXT DEFAULT ''"
+  ]) {
+    try { await db.prepare(colSql).run(); } catch (e) {}
+  }
   schemaReady = true;
 }
 
@@ -244,9 +294,10 @@ async function handleApi(request, env, ctx, url) {
     const now = new Date().toISOString();
     const ip = request.headers.get("CF-Connecting-IP") || "";
     const country = (request.cf && request.cf.country) || "";
+    const devId = cleanDeviceId(body.deviceId);
+    const devLabel = cleanDeviceLabel(body.deviceLabel);
 
     if (!env.DB) {
-      // No D1 bound yet — still log to Google Sheet & return code seamlessly
       ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
         method: "bKash Payment",
         phone: v.phone,
@@ -263,6 +314,17 @@ async function handleApi(request, env, ctx, url) {
       if (existing.phone === v.phone) {
         if (existing.status === "revoked") {
           return jsonRes({ ok: false, msg: "এই Transaction ID অ্যাডমিন কর্তৃক বাতিল করা হয়েছে। WhatsApp-এ যোগাযোগ করুন।" }, 403);
+        }
+        if (existing.device_id && devId && existing.device_id !== devId) {
+          return jsonRes({
+            ok: false,
+            deviceLocked: true,
+            msg: "এই পেমেন্টটি ইতিমধ্যে অন্য একটি ডিভাইসে চালু আছে! ১টি পেমেন্ট শুধু ১টি ডিভাইসেই ব্যবহার করা যাবে।",
+          }, 403);
+        }
+        if (!existing.device_id && devId) {
+          await env.DB.prepare("UPDATE payments SET device_id = ?, device_label = ?, device_bound_at = ?, updated_at = ? WHERE id = ?")
+            .bind(devId, devLabel, now, now, existing.id).run();
         }
         return jsonRes({
           ok: true,
@@ -283,9 +345,9 @@ async function handleApi(request, env, ctx, url) {
 
     const status = settings.verifyMode === "manual" ? "pending" : "approved";
     await env.DB.prepare(
-      `INSERT INTO payments (method, phone, trx, amount, code, status, ip, country, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(v.method, v.phone, v.trx, settings.payAmount, code, status, ip, country, now, now).run();
+      `INSERT INTO payments (method, phone, trx, amount, code, status, ip, country, device_id, device_label, device_bound_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(v.method, v.phone, v.trx, settings.payAmount, code, status, ip, country, devId, devLabel, devId ? now : "", now, now).run();
 
     ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
       method: "bKash Payment",
@@ -322,12 +384,14 @@ async function handleApi(request, env, ctx, url) {
     });
   }
 
-  // 4. Verify Code (payments + gift_codes + legacy checksum)
+  // 4. Verify Code (payments + 1-Device Lock + gift_codes + legacy checksum)
   if (path === "/api/codes/verify" && method === "POST") {
     let body = {};
     try { body = await request.json(); } catch (e) { return jsonRes({ ok: false, msg: "Invalid JSON" }, 400); }
     const code = String(body.code || "").trim().toUpperCase();
     const activating = body.activating !== false;
+    const devId = cleanDeviceId(body.deviceId);
+    const devLabel = cleanDeviceLabel(body.deviceLabel);
     if (!code) return jsonRes({ ok: false, msg: "কোড খালি রাখা যাবে না।" }, 400);
 
     if (!env.DB) {
@@ -337,14 +401,28 @@ async function handleApi(request, env, ctx, url) {
 
     await ensureSchema(env.DB);
 
-    // Check payments table first
-    const payRow = await env.DB.prepare("SELECT status, code FROM payments WHERE code = ?").bind(code).first();
+    // Check payments table first (STRICT 1 PAYMENT = 1 DEVICE LOCK)
+    const payRow = await env.DB.prepare("SELECT id, status, code, device_id, device_label FROM payments WHERE code = ?").bind(code).first();
     if (payRow) {
       if (payRow.status === "revoked") {
         return jsonRes({ ok: false, revoked: true, msg: "এই কোডটি অ্যাডমিন কর্তৃক বাতিল (Revoked) করা হয়েছে।" });
       }
       if (payRow.status === "pending") {
         return jsonRes({ ok: false, pending: true, msg: "আপনার পেমেন্ট এখনো যাচাই হচ্ছে। অনুগ্রহ করে কিছুক্ষণ পর চেষ্টা করুন।" });
+      }
+      if (payRow.device_id) {
+        if (!devId || payRow.device_id !== devId) {
+          return jsonRes({
+            ok: false,
+            deviceLocked: true,
+            revoked: !activating,
+            msg: "এই আনলক কোডটি ইতিমধ্যে অন্য একটি ডিভাইসে চালু আছে! ১টি পেমেন্ট শুধু ১টি ডিভাইসেই ব্যবহার করা যাবে। ফোন বদলালে অ্যাডমিনের সাথে WhatsApp-এ যোগাযোগ করুন।",
+          });
+        }
+      } else if (devId) {
+        const now = new Date().toISOString();
+        await env.DB.prepare("UPDATE payments SET device_id = ?, device_label = ?, device_bound_at = ?, updated_at = ? WHERE id = ?")
+          .bind(devId, devLabel, now, now, payRow.id).run();
       }
       const progress = await loadProgressForCode(env.DB, code);
       return jsonRes({ ok: true, code: payRow.code, source: "payment", progress });
@@ -387,9 +465,13 @@ async function handleApi(request, env, ctx, url) {
     if (!code) return jsonRes({ ok: false }, 400);
 
     await ensureSchema(env.DB);
-    // Reject sync if code is revoked
-    const payRow = await env.DB.prepare("SELECT status FROM payments WHERE code = ?").bind(code).first();
+    // Reject sync if code is revoked or bound to another device
+    const devId = cleanDeviceId(body.deviceId);
+    const payRow = await env.DB.prepare("SELECT status, device_id FROM payments WHERE code = ?").bind(code).first();
     if (payRow && payRow.status !== "approved") return jsonRes({ ok: false, revoked: true }, 403);
+    if (payRow && payRow.device_id && devId && payRow.device_id !== devId) {
+      return jsonRes({ ok: false, deviceLocked: true }, 403);
+    }
 
     const learned = body.learned && typeof body.learned === "object" ? body.learned : {};
     const stars = Math.max(0, Math.min(999999, Number(body.stars || 0)));
@@ -409,6 +491,63 @@ async function handleApi(request, env, ctx, url) {
     ).bind(code, JSON.stringify(learned), stars, JSON.stringify(quizHistory), learnedCount, now).run();
 
     return jsonRes({ ok: true, learnedCount, stars });
+  }
+
+  // 5.5 Usage & Value Analytics Ping
+  if (path === "/api/analytics/ping" && method === "POST") {
+    if (!env.DB) return jsonRes({ ok: true, skipped: true });
+    let body = {};
+    try { body = await request.json(); } catch (e) { return jsonRes({ ok: false }, 400); }
+    const devId = cleanDeviceId(body.deviceId);
+    const devLabel = cleanDeviceLabel(body.deviceLabel);
+    const code = String(body.code || "").trim().toUpperCase().slice(0, 32);
+    if (!devId && !code) return jsonRes({ ok: false }, 400);
+
+    await ensureSchema(env.DB);
+    const actorId = code ? `CODE:${code}` : `DEV:${devId}`;
+    const isPaid = body.isPaid || !!code ? 1 : 0;
+    const addSession = body.event === "session" ? 1 : 0;
+    const addTaps = Math.max(0, Math.min(500, Number(body.wordTaps || 0)));
+    const addEps = Math.max(0, Math.min(50, Number(body.episodesOpened || 0)));
+    const addQuizzes = Math.max(0, Math.min(20, Number(body.quizzesPlayed || 0)));
+    const addSec = Math.max(0, Math.min(600, Number(body.activeSeconds || 0)));
+    const learnedCount = Math.max(0, Math.min(1000, Number(body.learnedCount || 0)));
+    const stars = Math.max(0, Math.min(999999, Number(body.stars || 0)));
+    const now = new Date().toISOString();
+
+    let phone = "";
+    if (code) {
+      const pRow = await env.DB.prepare("SELECT phone FROM payments WHERE code = ?").bind(code).first();
+      if (pRow && pRow.phone) phone = pRow.phone;
+    }
+
+    await env.DB.prepare(
+      `INSERT INTO user_analytics (
+         actor_id, is_paid, code, phone, device_id, device_label,
+         sessions_count, word_taps, episodes_opened, quizzes_played,
+         learned_count, stars, active_seconds, first_seen, last_seen
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(actor_id) DO UPDATE SET
+         is_paid = MAX(user_analytics.is_paid, excluded.is_paid),
+         code = CASE WHEN excluded.code != '' THEN excluded.code ELSE user_analytics.code END,
+         phone = CASE WHEN excluded.phone != '' THEN excluded.phone ELSE user_analytics.phone END,
+         device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE user_analytics.device_id END,
+         device_label = CASE WHEN excluded.device_label != '' THEN excluded.device_label ELSE user_analytics.device_label END,
+         sessions_count = user_analytics.sessions_count + excluded.sessions_count,
+         word_taps = user_analytics.word_taps + excluded.word_taps,
+         episodes_opened = user_analytics.episodes_opened + excluded.episodes_opened,
+         quizzes_played = user_analytics.quizzes_played + excluded.quizzes_played,
+         learned_count = MAX(user_analytics.learned_count, excluded.learned_count),
+         stars = MAX(user_analytics.stars, excluded.stars),
+         active_seconds = user_analytics.active_seconds + excluded.active_seconds,
+         last_seen = excluded.last_seen`
+    ).bind(
+      actorId, isPaid, code, phone, devId, devLabel,
+      addSession, addTaps, addEps, addQuizzes,
+      learnedCount, stars, addSec, now, now
+    ).run();
+
+    return jsonRes({ ok: true });
   }
 
   // --------------------------------------------------------------------------
@@ -474,6 +613,49 @@ async function handleApi(request, env, ctx, url) {
       const giftCodes = (await env.DB.prepare("SELECT * FROM gift_codes ORDER BY created_at DESC").all()).results || [];
       const settings = await getSettings(env);
 
+      const analyticsRaw = (await env.DB.prepare("SELECT * FROM user_analytics ORDER BY last_seen DESC LIMIT 250").all()).results || [];
+      const nowMs = Date.now();
+      let activeToday = 0, active7d = 0, totalSessions = 0, totalTaps = 0, totalQuizzes = 0, totalSec = 0;
+      let paidUsers = 0, freeUsers = 0, paidWordsSum = 0, retainedUsers = 0, highValueUsers = 0;
+
+      const analytics = analyticsRaw.map(r => {
+        const vr = computeValueRating(r);
+        const lastMs = r.last_seen ? new Date(r.last_seen).getTime() : 0;
+        const diffHrs = lastMs ? (nowMs - lastMs) / 3600000 : 9999;
+        if (diffHrs <= 24) activeToday++;
+        if (diffHrs <= 168) active7d++;
+        totalSessions += Number(r.sessions_count || 0);
+        totalTaps += Number(r.word_taps || 0);
+        totalQuizzes += Number(r.quizzes_played || 0);
+        totalSec += Number(r.active_seconds || 0);
+        if (r.is_paid) {
+          paidUsers++;
+          paidWordsSum += Number(r.learned_count || 0);
+        } else {
+          freeUsers++;
+        }
+        if (Number(r.sessions_count || 0) >= 2) retainedUsers++;
+        if (vr.tier === "high" || vr.tier === "good") highValueUsers++;
+        return { ...r, valueScore: vr.score, valueTier: vr.tier, activeMinutes: vr.mins };
+      });
+
+      const totalTracked = analytics.length;
+      const analyticsSummary = {
+        totalUsers: totalTracked,
+        paidUsers,
+        freeUsers,
+        activeToday,
+        active7d,
+        totalSessions,
+        totalTaps,
+        totalQuizzes,
+        totalMinutes: Math.round(totalSec / 60),
+        avgSessions: totalTracked ? Number((totalSessions / totalTracked).toFixed(1)) : 0,
+        avgPaidWords: paidUsers ? Math.round(paidWordsSum / paidUsers) : 0,
+        retentionPct: totalTracked ? Math.round((retainedUsers / totalTracked) * 100) : 0,
+        highValueUsers,
+      };
+
       return jsonRes({
         ok: true,
         usingDefaultPassword: !env.ADMIN_PASSWORD,
@@ -489,6 +671,8 @@ async function handleApi(request, env, ctx, url) {
         payments,
         giftCodes,
         settings,
+        analyticsSummary,
+        analytics,
       });
     }
 
@@ -499,6 +683,15 @@ async function handleApi(request, env, ctx, url) {
       if (!id || !status) return jsonRes({ ok: false, msg: "Invalid request" }, 400);
       await env.DB.prepare("UPDATE payments SET status = ?, note = ?, updated_at = ? WHERE id = ?")
         .bind(status, String(body.note || ""), new Date().toISOString(), id).run();
+      return jsonRes({ ok: true });
+    }
+
+    if (path === "/api/admin/payments/reset-device" && method === "POST") {
+      const body = await request.json();
+      const id = Number(body.id);
+      if (!id) return jsonRes({ ok: false, msg: "Invalid ID" }, 400);
+      await env.DB.prepare("UPDATE payments SET device_id = '', device_label = '', device_bound_at = '', updated_at = ? WHERE id = ?")
+        .bind(new Date().toISOString(), id).run();
       return jsonRes({ ok: true });
     }
 

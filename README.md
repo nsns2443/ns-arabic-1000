@@ -1,14 +1,12 @@
-# @NS — 1,000 Arabic Words (v2.2 Aurora Protected Edition)
+# @NS — 1,000 Arabic Words (v2.3 Device Lock + Usage & Value Analytics)
 
-## What's New in v2.2
-1. **Code & Content Protection:**
-   - Complete right-click disabled across the web app + `F12`, `Ctrl+Shift+I/J/C`, `Ctrl+U`, `Ctrl+S`, `Ctrl+P` blocked.
-   - Obfuscated `public/js/app.js` + minified `public/css/style.css` + encoded `public/data/curriculum.bin`.
-   - Cloudflare Worker blocks direct browser tab viewing of `/js/*`, `/css/*`, `/data/*`, `/assets/ep/*`.
-2. **Instant Badge-Free App Install (PWA WebAPK):**
-   - Brand-new custom `@NS 1000` app logo rendered in `192x192` & `512x512` PNG + dedicated `maskable` adaptive icons so Android Chrome/Brave installs as a clean standalone app with NO browser badge.
-   - One-tap **ইনস্টল** button in the header with instant native prompt + Bangla install modal.
-3. **Bilingual Floating Meanings on Picture Cards:**
-   - Tapping any of the 1,000 word picture cards floats **English on the left** and **Bangla on the right**.
-4. **Refreshed Aurora Royal Interface + ৳30 bKash Payment:**
-   - Royal Emerald-Indigo storybook hero, soft aurora ambient backdrop, custom logo brand badge, floating bottom dock, and ৳30 bKash Payment checkout.
+## What's New in v2.3
+1. **Strict 1 Payment = 1 Device Lock:**
+   - Every paid unlock code is automatically bound to the first device that activates it (`device_id` stored in Cloudflare D1).
+   - Sharing the code on a second phone/PC is automatically blocked with a clear Bangla message.
+   - Includes a 1-click **Reset Device** button inside `/admin -> Payments` if a genuine customer changes phones.
+2. **User Usage & Value Analytics (`/admin -> Usage & Value`):**
+   - Tracks how many times each user opens the app (`Opens`), total word taps (`Word Taps`), words mastered (`x/1000`), quizzes played, active learning minutes, and last active time.
+   - Automatic **Value Score** (`High`, `Good`, `Mid`, `Low`) and **Repeat Users %** so you can measure real engagement and value.
+3. **All v2.2 Features Preserved:**
+   - Right-click & DevTools shortcuts disabled, obfuscated JS, encrypted `curriculum.bin`, 1,000 English+Bangla floating word pills, custom `@NS 1000` badge-free PWA install, Aurora Royal UI, and ৳30 bKash Payment.
