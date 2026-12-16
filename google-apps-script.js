@@ -41,10 +41,10 @@ function doPost(e) {
 
     sheet.appendRow([
       bdTime,
-      data.method || "bKash Payment",
+      data.method || "bKash",
       "'" + String(data.phone || ""),
       String(data.trx || "").toUpperCase(),
-      Number(data.amount || 30),
+      Number(data.amount || 20),
       String(data.code || ""),
       String(data.status || "approved")
     ]);

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@NS Admin — 1,000 Arabic Words</title>
+<style>
+  :root {
+    --bg: #F1F5F9; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B;
+    --line: #E2E8F0; --blue: #0284C7; --green: #16A34A; --amber: #D97706; --red: #DC2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 13.5px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 14px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 10px 14px; margin-bottom: 12px;
+  }
+  .brand { font-weight: 900; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--line); background: #FFFFFF; color: var(--ink);
+    border-radius: 9px; padding: 6px 11px; font-weight: 700; font-size: 12.5px; white-space: nowrap;
+  }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #FFF; }
+  .btn-green { background: var(--green); border-color: var(--green); color: #FFF; }
+  .btn-red { background: #FEF2F2; border-color: #FECACA; color: var(--red); }
+  .btn-amber { background: #FFFBEB; border-color: #FDE68A; color: var(--amber); }
+  .warn-banner {
+    background: #FEF3C7; border: 1px solid #F59E0B; color: #78350F;
+    border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; }
+  .stat-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .stat-val { font-size: 21px; font-weight: 900; margin-top: 2px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab { cursor: pointer; border: 1px solid var(--line); background: #FFF; padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 12.5px; color: var(--muted); }
+  .tab.active { background: var(--blue); border-color: var(--blue); color: #FFF; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  input, select {
+    border: 1px solid #CBD5E1; border-radius: 9px; padding: 7px 10px; font-size: 13px; background: #FFF; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--blue); }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #F8FAFC; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .b-approved { background: #DCFCE7; color: #166534; }
+  .b-pending { background: #FEF3C7; color: #92400E; }
+  .b-revoked { background: #FEE2E2; color: #991B1B; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; }
+  .actions { display: flex; gap: 5px; flex-wrap: nowrap; }
+  .login-box { max-width: 360px; margin: 72px auto; background: #FFF; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select { width: 100%; }
+  .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0F172A; color: #FFF; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="wrap" id="app"></div>
+
+<script src="/js/guard.js" data-mode="admin"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

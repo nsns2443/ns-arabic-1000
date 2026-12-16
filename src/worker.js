@@ -95,7 +95,7 @@ async function ensureSchema(db) {
       method TEXT NOT NULL,
       phone TEXT NOT NULL,
       trx TEXT NOT NULL UNIQUE,
-      amount INTEGER NOT NULL DEFAULT 30,
+      amount INTEGER NOT NULL DEFAULT 20,
       code TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'approved',
       ip TEXT DEFAULT '',
@@ -137,7 +137,7 @@ async function ensureSchema(db) {
 async function getSettings(env) {
   const settings = {
     payNumber: env.PAY_NUMBER || "01312816484",
-    payAmount: Number(env.PAY_AMOUNT || 30),
+    payAmount: Number(env.PAY_AMOUNT || 20),
     verifyMode: env.VERIFY_MODE === "manual" ? "manual" : "instant",
     sheetWebhookUrl: env.SHEET_WEBHOOK_URL || "",
   };
@@ -160,7 +160,6 @@ async function forwardToGoogleSheet(url, payload) {
   try {
     await fetch(url, {
       method: "POST",
-      redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload),
     });
@@ -248,7 +247,7 @@ async function handleApi(request, env, ctx, url) {
     if (!env.DB) {
       // No D1 bound yet — still log to Google Sheet & return code seamlessly
       ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-        method: "bKash Payment",
+        method: "bKash",
         phone: v.phone,
         trx: v.trx,
         amount: settings.payAmount,
@@ -288,7 +287,7 @@ async function handleApi(request, env, ctx, url) {
     ).bind(v.method, v.phone, v.trx, settings.payAmount, code, status, ip, country, now, now).run();
 
     ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-      method: "bKash Payment",
+      method: "bKash",
       phone: v.phone,
       trx: v.trx,
       amount: settings.payAmount,

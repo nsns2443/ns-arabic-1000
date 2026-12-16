@@ -1,19 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="55%" stop-color="#0284C7"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FEF08A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="410" cy="105" r="34" fill="#FDE047" opacity="0.9"/>
-  <rect x="64" y="96" width="384" height="320" rx="56" fill="#FFFDF5" stroke="#FFFFFF" stroke-width="14"/>
-  <text x="256" y="255" text-anchor="middle" font-family="Arial, sans-serif" font-size="132" font-weight="900" fill="#0284C7">ألف</text>
-  <rect x="112" y="302" width="288" height="72" rx="36" fill="url(#gold)"/>
-  <text x="256" y="350" text-anchor="middle" font-family="Arial, sans-serif" font-size="38" font-weight="900" fill="#1E293B">1,000 WORDS</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#38BDF8"/><stop offset="0.55" stop-color="#2563EB"/><stop offset="1" stop-color="#4338CA"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="140" x2="0" y2="330" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0EA5E9"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient>
+<linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE047"/><stop offset="1" stop-color="#F97316"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<g transform="translate(256 256) scale(1.0) translate(-256 -256)">
+<path d="M150 350 L112 428 L232 362 Z" fill="#fff"/>
+<rect x="88" y="112" width="336" height="256" rx="72" fill="#fff"/>
+<path d="M196.9 224.3Q202.3 218.1 207.5 215.2Q201.9 214.8 196.5 211.4Q186.5 205.1 186.6 187Q186.7 170.2 212.1 152Q225.4 142.5 271.5 144.3Q271.5 144.3 271.5 173Q245.4 172.3 236.6 176.6Q226.2 181.6 226.2 190.6Q226.2 196.1 231.6 199.3Q236.8 202.4 250.9 197.1Q267.6 191 297.1 188.9Q297.1 188.9 297.1 217.7Q256.4 223.4 242.9 232.5Q223.5 245.7 223.5 261.1Q223.5 272.6 235.1 282.6Q245.2 291.4 271.8 291.3Q305.5 291.3 328.7 274.1Q328.7 274.1 328.7 305Q310.3 320 272.3 320Q219.3 319.9 201 301.8Q183.3 284.5 183.3 263.9Q183.3 239.9 196.9 224.3Z" fill="url(#gl)"/>
+<path d="M396.0,68.0 L410.1,104.6 L449.3,106.7 L418.8,131.4 L428.9,169.3 L396.0,148.0 L363.1,169.3 L373.2,131.4 L342.7,106.7 L381.9,104.6Z" fill="url(#st)" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
+<circle cx="112" cy="150" r="9" fill="#FDE047"/><circle cx="430" cy="300" r="7" fill="#FDE047" opacity=".9"/>
+</g>
 </svg>
