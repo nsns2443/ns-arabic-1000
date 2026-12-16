@@ -15,7 +15,7 @@ database_id = "d7776a09-215d-436c-9084-be05b6111a88"
 
 [vars]
 PAY_NUMBER = "01312816484"
-PAY_AMOUNT = "20"
+PAY_AMOUNT = "30"
 VERIFY_MODE = "instant"
 # Google Sheet Apps Script Deploy করার পর পাওয়া Web App URL টি নিচে বসান (অথবা /admin -> Live Settings থেকে সরাসরি সেভ করুন)
 SHEET_WEBHOOK_URL = ""

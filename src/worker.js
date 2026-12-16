@@ -95,7 +95,7 @@ async function ensureSchema(db) {
       method TEXT NOT NULL,
       phone TEXT NOT NULL,
       trx TEXT NOT NULL UNIQUE,
-      amount INTEGER NOT NULL DEFAULT 20,
+      amount INTEGER NOT NULL DEFAULT 30,
       code TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'approved',
       ip TEXT DEFAULT '',
@@ -137,7 +137,7 @@ async function ensureSchema(db) {
 async function getSettings(env) {
   const settings = {
     payNumber: env.PAY_NUMBER || "01312816484",
-    payAmount: Number(env.PAY_AMOUNT || 20),
+    payAmount: Number(env.PAY_AMOUNT || 30),
     verifyMode: env.VERIFY_MODE === "manual" ? "manual" : "instant",
     sheetWebhookUrl: env.SHEET_WEBHOOK_URL || "",
   };
@@ -160,6 +160,7 @@ async function forwardToGoogleSheet(url, payload) {
   try {
     await fetch(url, {
       method: "POST",
+      redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload),
     });
@@ -247,7 +248,7 @@ async function handleApi(request, env, ctx, url) {
     if (!env.DB) {
       // No D1 bound yet — still log to Google Sheet & return code seamlessly
       ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-        method: "bKash",
+        method: "bKash Payment",
         phone: v.phone,
         trx: v.trx,
         amount: settings.payAmount,
@@ -287,7 +288,7 @@ async function handleApi(request, env, ctx, url) {
     ).bind(v.method, v.phone, v.trx, settings.payAmount, code, status, ip, country, now, now).run();
 
     ctx.waitUntil(forwardToGoogleSheet(settings.sheetWebhookUrl, {
-      method: "bKash",
+      method: "bKash Payment",
       phone: v.phone,
       trx: v.trx,
       amount: settings.payAmount,
@@ -594,6 +595,20 @@ export default {
       const out = new Response(res.body, res);
       out.headers.set("Cache-Control", "no-store");
       return out;
+    }
+
+    // 2.5 Block direct browser-tab snooping of source JS, CSS & data files
+    const fetchDest = (request.headers.get("Sec-Fetch-Dest") || "").toLowerCase();
+    const isProtectedAsset =
+      url.pathname.startsWith("/js/") ||
+      url.pathname.startsWith("/css/") ||
+      url.pathname.startsWith("/data/") ||
+      url.pathname.startsWith("/assets/ep/");
+    if (isProtectedAsset && fetchDest === "document") {
+      return new Response("Access Denied", {
+        status: 403,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      });
     }
 
     // 3. Static Assets with SPA fallback
