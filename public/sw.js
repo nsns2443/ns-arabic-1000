@@ -1,9 +1,9 @@
-const CACHE_NAME = 'ns-arabic-v2.3';
+const CACHE_NAME = 'ns-arabic-v2.4';
 const CORE_ASSETS = [
   '/',
   '/index.html',
-  '/css/style.css?v=2.3',
-  '/js/app.js?v=2.3',
+  '/css/style.css?v=2.4',
+  '/js/app.js?v=2.4',
   '/data/curriculum.bin',
   '/manifest.json',
   '/assets/icon.svg',

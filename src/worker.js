@@ -169,6 +169,15 @@ async function ensureSchema(db) {
       first_seen TEXT NOT NULL,
       last_seen TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS word_overrides (
+      word_id TEXT PRIMARY KEY,
+      ar TEXT DEFAULT '',
+      en TEXT DEFAULT '',
+      bn TEXT DEFAULT '',
+      emoji TEXT DEFAULT '',
+      img_url TEXT DEFAULT '',
+      updated_at TEXT NOT NULL
+    )`),
     ...DEFAULT_MASTER_CODES.map(c =>
       db.prepare(`INSERT OR IGNORE INTO gift_codes (code, label, max_uses, used_count, active, created_at) VALUES (?, ?, 9999, 0, 1, ?)`)
         .bind(c.code, c.label, now)
@@ -280,6 +289,25 @@ async function handleApi(request, env, ctx, url) {
       verifyMode: s.verifyMode,
       dbBound: !!env.DB,
     });
+  }
+
+  // 1.5 Public Word Overrides (Admin-edited Arabic/English/Bangla/Pictures)
+  if (path === "/api/overrides" && method === "GET") {
+    if (!env.DB) return jsonRes({ ok: true, overrides: {} });
+    await ensureSchema(env.DB);
+    const rows = (await env.DB.prepare("SELECT word_id, ar, en, bn, emoji, img_url, updated_at FROM word_overrides").all()).results || [];
+    const overrides = {};
+    for (const r of rows) {
+      overrides[r.word_id] = {
+        ar: r.ar || "",
+        en: r.en || "",
+        bn: r.bn || "",
+        emoji: r.emoji || "",
+        img_url: r.img_url || "",
+        updated_at: r.updated_at || "",
+      };
+    }
+    return jsonRes({ ok: true, overrides });
   }
 
   // 2. Payment Submit
@@ -673,6 +701,14 @@ async function handleApi(request, env, ctx, url) {
         settings,
         analyticsSummary,
         analytics,
+        wordOverrides: await (async () => {
+          const rows = (await env.DB.prepare("SELECT word_id, ar, en, bn, emoji, img_url, updated_at FROM word_overrides").all()).results || [];
+          const map = {};
+          for (const r of rows) {
+            map[r.word_id] = { ar: r.ar || "", en: r.en || "", bn: r.bn || "", emoji: r.emoji || "", img_url: r.img_url || "", updated_at: r.updated_at || "" };
+          }
+          return map;
+        })(),
       });
     }
 
@@ -693,6 +729,39 @@ async function handleApi(request, env, ctx, url) {
       await env.DB.prepare("UPDATE payments SET device_id = '', device_label = '', device_bound_at = '', updated_at = ? WHERE id = ?")
         .bind(new Date().toISOString(), id).run();
       return jsonRes({ ok: true });
+    }
+
+    if (path === "/api/admin/words/save" && method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) { return jsonRes({ ok: false, msg: "Invalid JSON" }, 400); }
+      const wordId = String(body.word_id || "").trim().slice(0, 40);
+      if (!wordId) return jsonRes({ ok: false, msg: "Missing word_id" }, 400);
+      const ar = String(body.ar || "").trim().slice(0, 120);
+      const en = String(body.en || "").trim().slice(0, 120);
+      const bn = String(body.bn || "").trim().slice(0, 160);
+      const emoji = String(body.emoji || "").trim().slice(0, 16);
+      const imgUrl = String(body.img_url || "").trim();
+      if (imgUrl.length > 280000) {
+        return jsonRes({ ok: false, msg: "Image is too large. Please choose a smaller photo." }, 400);
+      }
+      if (imgUrl && imgUrl !== "__NONE__" && !imgUrl.startsWith("data:image/") && !imgUrl.startsWith("https://") && !imgUrl.startsWith("/assets/")) {
+        return jsonRes({ ok: false, msg: "Invalid image format." }, 400);
+      }
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `INSERT OR REPLACE INTO word_overrides (word_id, ar, en, bn, emoji, img_url, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).bind(wordId, ar, en, bn, emoji, imgUrl, now).run();
+      return jsonRes({ ok: true, word_id: wordId, updated_at: now });
+    }
+
+    if (path === "/api/admin/words/reset" && method === "POST") {
+      let body = {};
+      try { body = await request.json(); } catch (e) { return jsonRes({ ok: false }, 400); }
+      const wordId = String(body.word_id || "").trim().slice(0, 40);
+      if (!wordId) return jsonRes({ ok: false, msg: "Missing word_id" }, 400);
+      await env.DB.prepare("DELETE FROM word_overrides WHERE word_id = ?").bind(wordId).run();
+      return jsonRes({ ok: true, word_id: wordId });
     }
 
     if (path === "/api/admin/payments/delete" && method === "POST") {

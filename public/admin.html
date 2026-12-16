@@ -62,18 +62,108 @@
   .field { margin-bottom: 10px; }
   .field label { display: block; font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
   .field input, .field select { width: 100%; }
+    .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
+  .w-card {
+    border: 1px solid var(--line); border-radius: 13px; padding: 10px 11px; background: #FFFFFF;
+    display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  }
+  .w-card.edited { border-color: #38BDF8; background: #F0F9FF; }
+  .w-thumb {
+    width: 48px; height: 48px; border-radius: 12px; background: #F8FAFC; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; font-size: 28px;
+  }
+  .w-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 2px; }
+  .w-meta { flex: 1; min-width: 0; }
+  .w-ar { font-size: 16px; font-weight: 800; color: #0F172A; direction: rtl; text-align: left; }
+  .w-en { font-size: 12.5px; font-weight: 700; color: #334155; }
+  .w-bn { font-size: 12.5px; font-weight: 700; color: #0F766E; }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.58); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 95; padding: 12px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 450px; max-height: 92vh; overflow-y: auto;
+    background: #FFFFFF; border-radius: 18px; padding: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.35);
+  }
+  .prev-box {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+    background: #F8FAFC; border: 1px solid var(--line); margin-bottom: 12px;
+  }
+  .prev-img {
+    width: 64px; height: 64px; border-radius: 14px; background: #FFF; border: 1px solid #CBD5E1;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 38px; flex-shrink: 0;
+  }
+  .prev-img img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
   .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0F172A; color: #FFF; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700; display: none; z-index: 99; }
 </style>
 </head>
 <body>
 <div class="toast" id="toast"></div>
 <div class="wrap" id="app"></div>
+<div class="modal-bg" id="word-modal"><div class="modal-box" id="word-modal-box"></div></div>
 
 <script>
 const app = document.getElementById("app");
 let activeTab = "payments"; // payments | analytics | codes | settings
 let analyticsFilter = "all";
 let analyticsQ = "";
+let curriculumData = null;
+let wordEpFilter = "1";
+let wordSearchQ = "";
+let wordOnlyEdited = false;
+const IMG_KEYS = new Set(["train","bus","car","bicycle","ship","airplane","helicopter","motorcycle"]);
+
+async function ensureCurriculumLoaded() {
+  if (curriculumData) return curriculumData;
+  const r = await fetch("/data/curriculum.bin?v=2.4");
+  if (!r.ok) throw new Error("Curriculum fetch failed");
+  const b64 = (await r.text()).trim();
+  const bin = atob(b64);
+  const k = "NS#Ar@b1c!1000$BdEn#2026";
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) ^ k.charCodeAt(i % k.length);
+  curriculumData = JSON.parse(new TextDecoder("utf-8").decode(out));
+  return curriculumData;
+}
+
+function resolveWordImg(w, ov) {
+  const custom = ov && ov.img_url ? ov.img_url : "";
+  if (custom === "__NONE__") return null;
+  if (custom) return custom;
+  return w.key && IMG_KEYS.has(w.key) ? `/assets/images/${w.key}.webp` : null;
+}
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image"));
+      img.onload = () => {
+        const maxDim = 260;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL("image/webp", 0.84);
+        if (!dataUrl.startsWith("data:image/webp")) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 let overview = null;
 let searchQ = "";
 let statusFilter = "all";
@@ -160,6 +250,7 @@ function renderDashboard() {
     <div class="tabs">
       <button class="tab ${activeTab === 'payments' ? 'active' : ''}" data-t="payments">💳 Payments (${s.totalPayments})</button>
       <button class="tab ${activeTab === 'analytics' ? 'active' : ''}" data-t="analytics">📊 Usage & Value (${(overview.analyticsSummary && overview.analyticsSummary.totalUsers) || 0})</button>
+      <button class="tab ${activeTab === 'words' ? 'active' : ''}" data-t="words">✏️ Edit Words (${Object.keys(overview.wordOverrides || {}).length})</button>
       <button class="tab ${activeTab === 'codes' ? 'active' : ''}" data-t="codes">🔑 Gift / Student Codes (${overview.giftCodes.length})</button>
       <button class="tab ${activeTab === 'settings' ? 'active' : ''}" data-t="settings">⚙️ Live Settings</button>
     </div>
@@ -178,6 +269,7 @@ function renderDashboard() {
   const body = document.getElementById("tab-body");
   if (activeTab === "payments") renderPaymentsTab(body);
   else if (activeTab === "analytics") renderAnalyticsTab(body);
+  else if (activeTab === "words") renderWordsTab(body);
   else if (activeTab === "codes") renderCodesTab(body);
   else renderSettingsTab(body, set);
 }
@@ -321,6 +413,197 @@ function renderAnalyticsTab(el) {
   `;
   document.getElementById("an-filter").onchange = (e) => { analyticsFilter = e.target.value; renderAnalyticsTab(el); };
   document.getElementById("an-q").oninput = (e) => { analyticsQ = e.target.value; renderAnalyticsTab(el); };
+}
+
+async function renderWordsTab(el) {
+  el.innerHTML = `<div class="card" style="text-align:center;color:#64748B;padding:24px;">Loading 1,000 words...</div>`;
+  try {
+    await ensureCurriculumLoaded();
+  } catch (e) {
+    el.innerHTML = `<div class="card" style="color:#DC2626;">Could not load word list. Please refresh.</div>`;
+    return;
+  }
+  const overrides = overview.wordOverrides || {};
+  const epIds = Object.keys(curriculumData).sort((a, b) => Number(a) - Number(b));
+  const q = wordSearchQ.trim().toLowerCase();
+
+  let items = [];
+  for (const epId of epIds) {
+    if (!q && !wordOnlyEdited && wordEpFilter !== "all" && wordEpFilter !== epId) continue;
+    const ep = curriculumData[epId];
+    for (const w of ep.words) {
+      const ov = overrides[w.id] || null;
+      if (wordOnlyEdited && !ov) continue;
+      const ar = (ov && ov.ar) || w.ar;
+      const en = (ov && ov.en) || w.en;
+      const bn = (ov && ov.bn) || w.bn || "";
+      const emoji = (ov && ov.emoji) || w.emoji || "";
+      if (q) {
+        const hay = `${ar} ${en} ${bn} ${w.id} ep${epId} ${ep.en}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      items.push({ epId, epEn: ep.en, w, ov, ar, en, bn, emoji, img: resolveWordImg(w, ov) });
+    }
+  }
+  const shown = items.slice(0, 120);
+
+  el.innerHTML = `
+    <div class="card">
+      <div style="font-weight:900;margin-bottom:8px;">✏️ Live Word & Picture Editor (Admin Only — Updates App Instantly!)</div>
+      <div class="toolbar">
+        <select id="w-ep" style="max-width:260px;">
+          <option value="all" ${wordEpFilter==='all'?'selected':''}>All 125 Episodes</option>
+          ${epIds.map(id => `<option value="${id}" ${wordEpFilter===id?'selected':''}>EP ${String(id).padStart(2,'0')} — ${curriculumData[id].en}</option>`).join("")}
+        </select>
+        <input id="w-q" placeholder="Search English, Bangla, or Arabic..." value="${wordSearchQ}" style="flex:1;min-width:190px;">
+        <label style="display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="w-edited" ${wordOnlyEdited?'checked':''}> Edited Only (${Object.keys(overrides).length})
+        </label>
+      </div>
+      <div style="font-size:11.5px;color:#64748B;margin-bottom:10px;">Showing ${shown.length} of ${items.length} words. Click <b>Edit</b> on any card to change picture, Arabic, English, or Bangla meaning.</div>
+      <div class="w-grid">
+        ${shown.length === 0 ? `<div style="grid-column:1/-1;text-align:center;color:#64748B;padding:20px;">No matching words found.</div>` : shown.map(it => `
+          <div class="w-card ${it.ov ? 'edited' : ''}">
+            <div class="w-thumb">
+              ${it.img ? `<img src="${it.img}" alt="">` : (it.emoji || '🖼️')}
+            </div>
+            <div class="w-meta">
+              <div style="font-size:10.5px;color:#64748B;font-weight:700;">EP ${String(it.epId).padStart(2,'0')} ${it.ov ? '<span class="badge b-good" style="margin-left:4px;">Edited</span>' : ''}</div>
+              <div class="w-ar">${it.ar}</div>
+              <div class="w-en">${it.en}</div>
+              <div class="w-bn">${it.bn}</div>
+            </div>
+            <button class="btn btn-primary" data-edit-wid="${it.w.id}" data-edit-ep="${it.epId}">✏️ Edit</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
+  document.getElementById("w-ep").onchange = (e) => { wordEpFilter = e.target.value; wordOnlyEdited = false; renderWordsTab(el); };
+  document.getElementById("w-edited").onchange = (e) => { wordOnlyEdited = e.target.checked; renderWordsTab(el); };
+  document.getElementById("w-q").oninput = (e) => { wordSearchQ = e.target.value; renderWordsTab(el); };
+  el.querySelectorAll("[data-edit-wid]").forEach(btn => {
+    btn.onclick = () => openWordEditorModal(btn.dataset.editEp, btn.dataset.editWid);
+  });
+}
+
+function openWordEditorModal(epId, wordId) {
+  const ep = curriculumData[epId];
+  const w = ep && ep.words.find(x => x.id === wordId);
+  if (!w) return;
+  const ov = (overview.wordOverrides || {})[wordId] || null;
+  let currentImgUrl = ov && ov.img_url ? ov.img_url : "";
+  const curAr = (ov && ov.ar) || w.ar;
+  const curEn = (ov && ov.en) || w.en;
+  const curBn = (ov && ov.bn) || w.bn || "";
+  const curEmoji = (ov && ov.emoji) || w.emoji || "";
+
+  const modal = document.getElementById("word-modal");
+  const box = document.getElementById("word-modal-box");
+
+  function renderPreview() {
+    const prevImg = document.getElementById("ed-prev-img");
+    const dispImg = currentImgUrl === "__NONE__" ? null : (currentImgUrl || (w.key && IMG_KEYS.has(w.key) ? `/assets/images/${w.key}.webp` : null));
+    const em = (document.getElementById("ed-emoji")?.value || curEmoji || "🖼️").trim();
+    if (prevImg) prevImg.innerHTML = dispImg ? `<img src="${dispImg}" alt="">` : em;
+  }
+
+  box.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="font-weight:900;font-size:15px;">✏️ Edit Word (EP ${String(epId).padStart(2,'0')})</div>
+      <button class="btn" id="ed-close">✕</button>
+    </div>
+    <div class="prev-box">
+      <div class="prev-img" id="ed-prev-img"></div>
+      <div>
+        <div style="font-size:11px;color:#64748B;font-weight:700;">Word ID: ${wordId}</div>
+        <div style="font-size:12px;color:#0F766E;font-weight:700;margin-top:2px;">Changes go live for all users immediately!</div>
+      </div>
+    </div>
+    <div class="field"><label>Arabic Word (আরবি)</label><input id="ed-ar" value="${curAr.replace(/"/g, '&quot;')}" style="direction:rtl;font-size:17px;font-weight:800;"></div>
+    <div class="grid-2">
+      <div class="field"><label>English Meaning</label><input id="ed-en" value="${curEn.replace(/"/g, '&quot;')}"></div>
+      <div class="field"><label>Bangla Meaning (বাংলা অর্থ)</label><input id="ed-bn" value="${curBn.replace(/"/g, '&quot;')}"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Emoji (Optional)</label><input id="ed-emoji" value="${curEmoji.replace(/"/g, '&quot;')}" placeholder="e.g. 🚗"></div>
+      <div class="field"><label>Upload New Picture (Auto-HD)</label><input id="ed-file" type="file" accept="image/*" style="padding:4px;"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn btn-amber" id="ed-use-emoji" type="button">Use Emoji Only (Remove Picture)</button>
+      ${ov ? `<button class="btn btn-red" id="ed-reset" type="button">↺ Reset to Original</button>` : ''}
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" id="ed-save" style="flex:1;padding:10px;font-size:13.5px;">💾 Save Live Changes</button>
+      <button class="btn" id="ed-cancel">Cancel</button>
+    </div>
+  `;
+
+  modal.classList.add("open");
+  renderPreview();
+
+  const closeModal = () => modal.classList.remove("open");
+  document.getElementById("ed-close").onclick = closeModal;
+  document.getElementById("ed-cancel").onclick = closeModal;
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+  document.getElementById("ed-emoji").oninput = renderPreview;
+
+  document.getElementById("ed-file").onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      toast("Optimizing picture...");
+      currentImgUrl = await compressImageFile(file);
+      renderPreview();
+      toast("Picture ready! Click Save.");
+    } catch (err) {
+      toast("Could not load image file.");
+    }
+  };
+
+  document.getElementById("ed-use-emoji").onclick = () => {
+    currentImgUrl = "__NONE__";
+    renderPreview();
+    toast("Switched to emoji. Click Save.");
+  };
+
+  const resetBtn = document.getElementById("ed-reset");
+  if (resetBtn) {
+    resetBtn.onclick = async () => {
+      if (!confirm("Reset this word & picture back to original default?")) return;
+      const { data } = await api("/api/admin/words/reset", { method: "POST", body: JSON.stringify({ word_id: wordId }) });
+      if (data.ok) {
+        toast("Word reset to default!");
+        closeModal();
+        await loadOverview();
+      }
+    };
+  }
+
+  document.getElementById("ed-save").onclick = async () => {
+    const saveBtn = document.getElementById("ed-save");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
+    const body = {
+      word_id: wordId,
+      ar: document.getElementById("ed-ar").value.trim(),
+      en: document.getElementById("ed-en").value.trim(),
+      bn: document.getElementById("ed-bn").value.trim(),
+      emoji: document.getElementById("ed-emoji").value.trim(),
+      img_url: currentImgUrl,
+    };
+    const { data } = await api("/api/admin/words/save", { method: "POST", body: JSON.stringify(body) });
+    saveBtn.disabled = false;
+    saveBtn.textContent = "💾 Save Live Changes";
+    if (data.ok) {
+      toast("✅ Saved live!");
+      closeModal();
+      await loadOverview();
+    } else {
+      toast("⚠️ " + (data.msg || "Save failed"));
+    }
+  };
 }
 
 function renderCodesTab(el) {
