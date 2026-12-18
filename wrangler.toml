@@ -1,4 +1,4 @@
-name = "ns-arabic-1000"
+name = "smart-arabic"
 main = "src/worker.js"
 compatibility_date = "2025-10-01"
 
