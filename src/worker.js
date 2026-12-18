@@ -1,5 +1,5 @@
 // ============================================================================
-// @NS — 1,000 Arabic Words for Kids (Cloudflare Worker v2.0)
+// SmartArabic — 1,000 Arabic Words (Cloudflare Worker v2.5 Final)
 // Handles: /api/*, /admin, D1 Auto-Migration, Duplicate TrxID Check,
 //          Gift Codes, Cloud Progress Sync, Google Sheet Backup & Static Assets
 // ============================================================================

@@ -1,5 +1,5 @@
 // ============================================================================
-// @NS — 1,000 Arabic Words — Google Sheet Payment Logger (Apps Script)
+// SmartArabic — 1,000 Arabic Words — Google Sheet Payment Logger (Apps Script)
 // Target Sheet: https://docs.google.com/spreadsheets/d/1FAJptQutPHd7Mq-DDc_pGAClkgei3BbDC1sNAJut4qE/edit
 //
 // SETUP:
@@ -28,7 +28,7 @@ function getTargetSheet() {
 
 function doGet() {
   return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, service: "@NS 1,000 Arabic Words Sheet Logger" }))
+    .createTextOutput(JSON.stringify({ ok: true, service: "SmartArabic Sheet Logger" }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 

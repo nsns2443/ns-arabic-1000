@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>@NS Admin — 1,000 Arabic Words</title>
+<title>SmartArabic Admin — 1,000 Arabic Words</title>
+<link rel="icon" type="image/png" href="/assets/icon-192.png?v=2.5">
 <style>
   :root {
     --bg: #F1F5F9; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B;
@@ -116,7 +117,7 @@ const IMG_KEYS = new Set(["train","bus","car","bicycle","ship","airplane","helic
 
 async function ensureCurriculumLoaded() {
   if (curriculumData) return curriculumData;
-  const r = await fetch("/data/curriculum.bin?v=2.4");
+  const r = await fetch("/data/curriculum.bin?v=2.5");
   if (!r.ok) throw new Error("Curriculum fetch failed");
   const b64 = (await r.text()).trim();
   const bin = atob(b64);
@@ -187,7 +188,7 @@ async function api(path, opts = {}) {
 function renderLogin(errMsg = "") {
   app.innerHTML = `
     <div class="login-box">
-      <div style="font-size:20px;font-weight:900;margin-bottom:4px;">🔐 @NS Admin</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><img src="/assets/icon-192.png?v=2.5" alt="SmartArabic" style="width:42px;height:42px;border-radius:11px;box-shadow:0 4px 10px rgba(0,0,0,0.14);"><div style="font-size:20px;font-weight:900;">SmartArabic Admin</div></div>
       <div style="font-size:12.5px;color:#64748B;margin-bottom:14px;">1,000 Arabic Words — Cloudflare D1 Dashboard</div>
       ${errMsg ? `<div style="background:#FEF2F2;color:#DC2626;padding:8px 10px;border-radius:9px;margin-bottom:10px;font-weight:700;font-size:12px;">${errMsg}</div>` : ""}
       <div class="field">
@@ -227,7 +228,7 @@ function renderDashboard() {
   const set = overview.settings;
   app.innerHTML = `
     <div class="topbar">
-      <div class="brand">🕌 @NS Admin <span style="font-size:11px;font-weight:700;color:#64748B;">Cloudflare D1</span></div>
+      <div class="brand"><img src="/assets/icon-192.png?v=2.5" alt="SmartArabic" style="width:28px;height:28px;border-radius:8px;"> SmartArabic Admin <span style="font-size:11px;font-weight:700;color:#64748B;">Cloudflare D1</span></div>
       <div style="display:flex;gap:6px;">
         <a href="/" class="btn" style="text-decoration:none;">↗ App</a>
         <a href="/api/admin/export-csv" class="btn">⬇ CSV</a>
@@ -307,7 +308,7 @@ function renderPaymentsTab(el) {
                     ${p.status !== 'approved' ? `<button class="btn btn-green" data-act="approve" data-id="${p.id}">Approve</button>` : ''}
                     ${p.status !== 'revoked' ? `<button class="btn btn-red" data-act="revoke" data-id="${p.id}">Revoke</button>` : ''}
                     ${p.device_id ? `<button class="btn btn-amber" data-reset-dev="${p.id}" title="Allow user to switch to a new phone">🔓 Reset Device</button>` : ''}
-                    <a class="btn" style="text-decoration:none;" target="_blank" href="https://wa.me/88${p.phone}?text=${encodeURIComponent('আসসালামু আলাইকুম! আপনার 1,000 Arabic Words আনলক কোড: ' + p.code)}">WA</a>
+                    <a class="btn" style="text-decoration:none;" target="_blank" href="https://wa.me/88${p.phone}?text=${encodeURIComponent('আসসালামু আলাইকুম! আপনার SmartArabic আনলক কোড: ' + p.code)}">WA</a>
                   </div>
                 </td>
               </tr>

@@ -1,11 +1,11 @@
-# @NS — 1,000 Arabic Words (v2.4 Premium Logo + Admin-Only Live Word Editor)
+# SmartArabic — 1,000 Arabic Words (v2.5 Final Edition)
 
-## What's New in v2.4
-1. **Premium Upgraded @NS 1000 Logo:**
-   - Redesigned Royal Emerald & 24K Gold Islamic 8-point geometric star crest with crisp Arabic calligraphy (`ألف`) and `@NS 1000` ribbon across all PWA icons (`192px`, `512px`, `maskable`, `apple-touch-icon`).
-2. **Admin-Only Live Word & Picture Editor (`/admin -> ✏️ Edit Words`):**
-   - Only logged-in Admin can edit any of the 1,000 words across all 125 episodes live without redeploying!
-   - Fix typos in Arabic (`ar`), change English (`en`) or Bangla (`bn`) meanings, switch emoji, or upload a brand-new picture (auto-resized & optimized for instant loading).
-   - Includes 1-click **Reset to Original** for any edited word.
-3. **All v2.2 & v2.3 Features Preserved:**
-   - Strict 1 Payment = 1 Device Lock + Reset Device button, Usage & Value Analytics tab, right-click & code protection, obfuscated JS, encrypted `curriculum.bin`, 1,000 English+Bangla floating pills, badge-free PWA install, and ৳30 bKash Payment.
+## What's Included
+1. **Official SmartArabic Branding & Custom Logo:**
+   - App renamed to **SmartArabic** across the web app, PWA manifest, browser tab, header, install modal, WhatsApp messages, and `/admin` dashboard.
+   - Custom SmartArabic logo integrated across all icon sizes (`192x192`, `512x512`, `maskable` adaptive icons, `apple-touch-icon`) for crisp, badge-free PWA installation.
+2. **All Core Features (Cloudflare Workers + D1):**
+   - 1,000 Arabic words across 125 episodes with studio audio, English (left) + Bangla (right) floating meanings, and timed Quiz Challenge.
+   - ৳30 bKash Payment (`01312816484`) with strict **1 Payment = 1 Device Lock** + Admin 1-click Reset Device.
+   - Admin-only `/admin` panel with **Payments**, **Usage & Value Analytics**, **Live Word & Picture Editor**, **Gift/Student Codes**, and **Live Settings** (Google Sheets webhook).
+   - Right-click & DevTools shortcut blocking, obfuscated JS, encrypted `curriculum.bin`, and direct source-access protection.
